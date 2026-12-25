@@ -4,49 +4,10 @@ import argparse
 import logging
 import subprocess
 import sys
-from datetime import date, datetime
-from pathlib import Path
+from datetime import date
 
-import requests
-from garmin_personal_api import (
-    GarminPersonalApiClient,
-    GarminPersonalApiError,
-    HttpError,
-    PersonalApiAuthenticator,
-)
-from requests.adapters import HTTPAdapter
-from urllib3.util import Retry
-
-from fitness_dashboard import config, schedule
-from fitness_dashboard.storage import Storage
-from fitness_dashboard.sync import Sync
-
-
-def _session() -> requests.Session:
-    """Retry rate limits and server errors, waiting as long as Garmin asks."""
-    retry = Retry(
-        total=4,
-        backoff_factor=2,
-        status_forcelist=(429, 500, 502, 503, 504),
-        allowed_methods=("GET",),
-        raise_on_status=False,
-    )
-    session = requests.Session()
-    session.mount("https://", HTTPAdapter(max_retries=retry))
-    return session
-
-
-def run_sync(since: date | None) -> None:
-    key = config.api_key()
-    config.DATA.mkdir(mode=0o700, exist_ok=True)
-    with PersonalApiAuthenticator(bearer_token_cache_file=config.TOKEN_CACHE) as auth:
-        token = auth.obtain_token(key)
-    with (
-        GarminPersonalApiClient(token.access_token, session=_session()) as garmin,
-        Storage(config.DB_PATH) as storage,
-    ):
-        Sync(garmin, storage).run(date.today(), since)
-        storage.record_sync(datetime.now())
+from fitness_dashboard import app, config, schedule
+from fitness_dashboard.garmin import GarminError
 
 
 def main() -> int:
@@ -66,24 +27,17 @@ def main() -> int:
 
     try:
         if args.command == "sync":
-            run_sync(args.since)
+            app.run_sync(args.since)
         elif args.command == "show":
-            page = Path(__file__).with_name("dashboard.py")
-            command = [sys.executable, "-m", "streamlit", "run", str(page)]
-            return subprocess.call(command, cwd=config.ROOT)
+            return app.show_dashboard()
         elif args.off:
             schedule.turn_off()
+            print("The daily sync is off.")
         else:
             schedule.turn_on(args.hour)
-    except config.ConfigError as e:
+            print(f"Syncing every day at {args.hour:02d}:00.")
+    except (config.ConfigError, GarminError) as e:
         print(e, file=sys.stderr)
-        return 1
-    except HttpError as e:
-        hint = " Your Garmin key may have expired." if e.status_code in (401, 403) else ""
-        print(f"Garmin answered {e.status_code}.{hint}", file=sys.stderr)
-        return 1
-    except (GarminPersonalApiError, requests.RequestException) as e:
-        print(f"Could not reach Garmin: {type(e).__name__}", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as e:
         print(f"launchctl failed: {e.stderr}", file=sys.stderr)

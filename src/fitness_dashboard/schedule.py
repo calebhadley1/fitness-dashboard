@@ -30,7 +30,6 @@ def turn_on(hour: int) -> None:
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps(job(hour)))
     _launchctl("bootstrap", f"gui/{os.getuid()}", str(PLIST))
-    print(f"Syncing every day at {hour:02d}:00.")
 
 
 def turn_off() -> None:

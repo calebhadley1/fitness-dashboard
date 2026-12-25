@@ -52,7 +52,7 @@ You need [uv](https://docs.astral.sh/uv/).
 | `uv run fitness-dashboard show` | Open the dashboard, visible only to this computer. |
 | `uv run fitness-dashboard schedule --hour 9` | Sync every day at 9:00 (macOS). `--off` stops it. |
 
-Checks: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright` and `uv run pytest`.
+The checks to run, the design rules and the review guidelines are in [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md).
 
 ## Privacy
 
