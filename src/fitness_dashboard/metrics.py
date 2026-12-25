@@ -11,6 +11,18 @@ def _monday(days: pd.Series) -> pd.Series:
     return days.dt.normalize() - pd.to_timedelta(days.dt.day_of_week, unit="D")
 
 
+def count_races_once(activities: pd.DataFrame) -> pd.DataFrame:
+    """Drop a multisport race's overall record when its legs are there too."""
+    start = activities["started_at"]
+    end = start + pd.to_timedelta(activities["duration_s"].fillna(0), unit="s")
+    legs = start[~activities["is_parent"]]
+    counted_by_legs = [
+        parent and bool(((legs >= s) & (legs < e)).any())
+        for parent, s, e in zip(activities["is_parent"], start, end, strict=True)
+    ]
+    return activities[~pd.Series(counted_by_legs, index=activities.index, dtype=bool)]
+
+
 def weekly_hours(activities: pd.DataFrame, today: date, weeks: int) -> pd.DataFrame:
     """Hours per sport for each of the last `weeks` weeks, this one included. Gaps are zero."""
     this_week = pd.Timestamp(today - timedelta(today.weekday()))

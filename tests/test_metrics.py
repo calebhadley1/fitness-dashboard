@@ -31,6 +31,17 @@ def test_weekly_hours_split_on_monday_and_fill_gaps():
     assert hours[pd.Timestamp("2030-03-11"), "Swim"] == 0
 
 
+def test_a_triathlon_is_counted_once_with_or_without_its_legs():
+    race = frame(
+        ("2030-03-15 08:00", "Other", 7200, 200),  # The whole race
+        ("2030-03-15 08:00", "Swim", 1800, 50),
+        ("2030-03-15 08:30", "Run", 5400, 150),
+        ("2030-03-15 18:00", "Run", 600, 10),  # A separate jog that evening
+    ).assign(is_parent=[True, False, False, False])
+    assert metrics.count_races_once(race)["duration_s"].sum() == 7800
+    assert metrics.count_races_once(race.iloc[[0, 3]])["duration_s"].sum() == 7800
+
+
 def test_rolling_load_compares_the_week_with_the_month():
     last = metrics.rolling_load(ACTIVITIES, TODAY, 30).iloc[-1]
     assert last["Last 7 days"] == 180

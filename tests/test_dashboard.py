@@ -35,8 +35,7 @@ def test_page_renders_made_up_data_in_every_range(storage):
                 "duration": 3600,
                 "activityTrainingLoad": 90,
             }
-        ],
-        None,
+        ]
     )
     storage.save_daily(
         {

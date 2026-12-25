@@ -204,6 +204,7 @@ def main() -> None:
     theme = DARK if st.context.theme.type == "dark" else LIGHT
     with Storage(config.DB_PATH) as storage:
         activities, daily, synced = storage.activities(), storage.daily(), storage.last_sync()
+    activities = metrics.count_races_once(activities)
     daily["sleep_h"] = daily["sleep_s"] / 3600
 
     st.title("Training overview")

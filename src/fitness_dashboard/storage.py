@@ -1,6 +1,7 @@
 """The SQLite database. All SQL lives here."""
 
 import json
+import logging
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
@@ -11,6 +12,8 @@ from typing import Any
 import pandas as pd
 
 from fitness_dashboard.sports import sport_of
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activities (
@@ -74,6 +77,23 @@ DAILY_COLUMNS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
+def _activity_row(record: dict[str, Any]) -> tuple[Any, ...]:
+    type_key = record["activityType"]["typeKey"]
+    return (
+        record["activityId"],
+        str(datetime.fromisoformat(record["startTimeLocal"])),
+        type_key,
+        sport_of(type_key),
+        record.get("activityName"),
+        record.get("duration"),
+        record.get("distance"),
+        record.get("averageHR"),
+        record.get("avgPower"),
+        record.get("activityTrainingLoad"),
+        json.dumps(record),
+    )
+
+
 class Storage:
     def __init__(self, path: Path | str) -> None:
         if isinstance(path, Path):
@@ -90,32 +110,28 @@ class Storage:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def save_activities(self, records: Iterable[dict[str, Any]], since: date | None) -> None:
-        """Store activities, dropping any on or after `since` that Garmin no longer has."""
-        rows = [
-            (
-                r["activityId"],
-                r["startTimeLocal"],
-                r["activityType"]["typeKey"],
-                sport_of(r["activityType"]["typeKey"]),
-                r.get("activityName"),
-                r.get("duration"),
-                r.get("distance"),
-                r.get("averageHR"),
-                r.get("avgPower"),
-                r.get("activityTrainingLoad"),
-                json.dumps(r),
-            )
-            for r in records
-        ]
-        if not rows:  # More likely a hiccup than a deleted history.
-            return
+    def save_activities(self, records: Iterable[Any]) -> None:
+        """Add or update activities. Malformed ones are logged and skipped."""
+        rows, skipped = [], 0
+        for record in records:
+            try:
+                rows.append(_activity_row(record))
+            except (KeyError, TypeError, ValueError):
+                skipped += 1
+        if skipped:
+            log.warning("Skipped %d malformed activities", skipped)
         with self._db:
-            if since:
-                self._db.execute("DELETE FROM activities WHERE started_at >= ?", (str(since),))
             self._db.executemany(
                 f"INSERT OR REPLACE INTO activities VALUES ({','.join('?' * 11)})", rows
             )
+
+    def activity_ids_since(self, day: date) -> set[int]:
+        rows = self._db.execute("SELECT id FROM activities WHERE started_at >= ?", (str(day),))
+        return {id for (id,) in rows}
+
+    def delete_activity(self, activity_id: int) -> None:
+        with self._db:
+            self._db.execute("DELETE FROM activities WHERE id = ?", (activity_id,))
 
     def save_daily(self, records: dict[date, dict[str, dict[str, Any]]]) -> None:
         """Store each day's records, keyed by day and then by kind."""
@@ -155,10 +171,12 @@ class Storage:
     def activities(self) -> pd.DataFrame:
         frame = pd.read_sql_query(
             "SELECT id, started_at, type, sport, name, duration_s, distance_m, avg_hr, "
-            "avg_power, training_load FROM activities ORDER BY started_at",
+            "avg_power, training_load, coalesce(json_extract(raw, '$.isParent'), 0) AS is_parent "
+            "FROM activities ORDER BY started_at",
             self._db,
         )
         frame["started_at"] = pd.to_datetime(frame["started_at"])
+        frame["is_parent"] = frame["is_parent"].astype(bool)
         return frame
 
     def daily(self) -> pd.DataFrame:

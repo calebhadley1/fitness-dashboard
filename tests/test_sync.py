@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from fitness_dashboard.storage import Storage
 from fitness_dashboard.sync import PAGE, Sync
 
@@ -22,16 +24,32 @@ class FakeGarmin:
         self.ranges: list[tuple[date, date]] = []
         self.hrv: int | None = 50
         self.fail_after: int | None = None
+        self.unlisted: set[int] = set()  # Exist, but are missing from the search results.
+        self.bad_days: list = []
 
     def search_activities(self, *, start, limit, start_date):
-        kept = [a for a in self.all if not start_date or a["startTimeLocal"] >= str(start_date)]
+        kept = [
+            a
+            for a in self.all
+            if not start_date or not a or a.get("startTimeLocal", "9") >= str(start_date)
+        ]
         return kept[start : start + limit]
+
+    def has_activity(self, activity_id):
+        return activity_id in self.unlisted or any(
+            a.get("activityId") == activity_id for a in self.all
+        )
 
     def get_daily_summaries(self, start_date, end_date):
         if self.fail_after == len(self.ranges):
             raise ConnectionError
         self.ranges.append((start_date, end_date))
-        return {"data": [{"calendarDate": str(end_date), "heartRate": {"restingValue": 48}}]}
+        return {
+            "data": [
+                *self.bad_days,
+                {"calendarDate": str(end_date), "heartRate": {"restingValue": 48}},
+            ]
+        }
 
     def get_daily_sleep_summaries(self, start_date, end_date):
         return [{"calendarDate": str(end_date), "sleepTimeSeconds": 27000, "sleepScores": None}]
@@ -74,11 +92,39 @@ def test_second_sync_updates_edits_and_drops_deletions_but_keeps_old_history():
     assert stored["sport"].tolist() == ["Run", "Bike"]
 
 
-def test_an_empty_answer_does_not_wipe_activities():
+def test_an_incomplete_answer_does_not_delete_activities():
     storage = Storage(":memory:")
-    run(FakeGarmin([activity(1, "2030-03-12")]), storage)
+    everything = [activity(i, "2030-03-12") for i in range(1, 6)]
+    run(FakeGarmin(everything), storage)
+    garmin = FakeGarmin(everything[:1])
+    garmin.unlisted = {2, 3, 4, 5}
+    run(garmin, storage)
+    assert len(storage.activities()) == 5
+
+
+def test_many_missing_activities_are_kept_without_asking_about_each(caplog):
+    storage = Storage(":memory:")
+    run(FakeGarmin([activity(i, "2030-03-12") for i in range(250)]), storage)
     run(FakeGarmin([]), storage)
-    assert len(storage.activities()) == 1
+    assert len(storage.activities()) == 250
+    assert "250 stored activities" in caplog.text
+
+
+@pytest.mark.parametrize("bad", [{"activityId": 2}, None, {**activity(2, "x"), "activityType": 1}])
+def test_a_malformed_activity_is_skipped_and_logged(bad, caplog):
+    storage = Storage(":memory:")
+    run(FakeGarmin([activity(1, "2030-03-12"), bad, activity(3, "2030-03-13")]), storage)
+    assert storage.activities()["id"].tolist() == [1, 3]
+    assert "Skipped 1 malformed" in caplog.text
+
+
+@pytest.mark.parametrize("bad", [None, {}, {"calendarDate": "soon"}])
+def test_a_malformed_day_is_skipped_and_logged(bad, caplog):
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.bad_days = [bad]
+    run(garmin, storage)
+    assert storage.daily().iloc[-1]["resting_hr"] == 48
+    assert "Skipped 1 malformed" in caplog.text
 
 
 def test_a_missing_record_keeps_the_stored_value():

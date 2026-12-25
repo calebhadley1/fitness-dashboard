@@ -15,12 +15,14 @@ PAGE = 100
 CHUNK_DAYS = 28  # Longer ranges are not documented as supported.
 FIRST_SYNC_DAYS = 365
 OVERLAP_DAYS = 14  # Picks up late watch uploads, edits and deletions.
+MAX_DELETION_CHECKS = 10  # More missing at once is more likely an incomplete answer.
 
 
 class Garmin(Protocol):
     """The parts of Garmin's client that the sync uses."""
 
     def search_activities(self, *, start: int, limit: int, start_date: Any) -> Any: ...
+    def has_activity(self, activity_id: int) -> bool: ...
     def get_daily_summaries(self, start_date: Any, end_date: Any) -> Any: ...
     def get_daily_sleep_summaries(self, start_date: Any, end_date: Any) -> Any: ...
     def get_daily_hrv_summaries(self, start_date: Any, end_date: Any) -> Any: ...
@@ -57,8 +59,22 @@ class Sync:
             found += page or []
             if len(page or []) < PAGE:
                 break
-        self._storage.save_activities(found, start)
+        self._storage.save_activities(found)
         log.info("Activities: %d fetched", len(found))
+        if start:
+            listed = {r.get("activityId") for r in found if isinstance(r, dict)}
+            self._remove_deleted(self._storage.activity_ids_since(start) - listed)
+
+    def _remove_deleted(self, missing: set[int]) -> None:
+        """Drop stored activities that Garmin confirms are gone, not merely left out."""
+        if len(missing) > MAX_DELETION_CHECKS:
+            log.warning("Garmin left out %d stored activities. Keeping them.", len(missing))
+            return
+        for activity_id in missing:
+            if not self._garmin.has_activity(activity_id):
+                self._storage.delete_activity(activity_id)
+                log.info("Removed an activity that was deleted on Garmin")
+            self._sleep(self._pause)
 
     def _daily(self, today: date, since: date | None) -> None:
         last = self._storage.last_daily_day()
@@ -77,14 +93,20 @@ class Sync:
         g = self._garmin
         days: dict[date, dict[str, dict[str, Any]]] = defaultdict(dict)
 
-        def add(kind: str, records: list[dict[str, Any]] | None, day_of: Callable[..., str | None]):
+        def add(kind: str, records: list[Any] | None, day_of: Callable[[Any], str | None]) -> None:
+            skipped = 0
             for record in records or []:
-                if day := day_of(record):
-                    days[date.fromisoformat(day)][kind] = record
+                try:
+                    if day := day_of(record):
+                        days[date.fromisoformat(day)][kind] = record
+                except (AttributeError, KeyError, TypeError, ValueError):
+                    skipped += 1
+            if skipped:
+                log.warning("Skipped %d malformed %s records", skipped, kind)
             self._sleep(self._pause)
 
         def calendar_date(record: dict[str, Any]) -> str | None:
-            return record.get("calendarDate")
+            return record["calendarDate"]
 
         def vo2_date(record: dict[str, Any]) -> str | None:
             return (record.get("generic") or record.get("cycling") or {}).get("calendarDate")

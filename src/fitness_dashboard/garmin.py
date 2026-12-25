@@ -19,13 +19,26 @@ class GarminError(Exception):
     """Garmin could not be reached, or refused the request."""
 
 
+class Client(GarminPersonalApiClient):
+    def has_activity(self, activity_id: int) -> bool:
+        """Whether the activity still exists. Any answer but "not found" is an error."""
+        try:
+            self.get_activity(activity_id)
+        except HttpError as e:
+            if e.status_code == 404:
+                return False
+            raise
+        return True
+
+
 @contextmanager
-def connect(api_key: str, token_cache: Path) -> Iterator[GarminPersonalApiClient]:
+def connect(api_key: str, token_cache: Path) -> Iterator[Client]:
     """Sign in and yield a client. Its failures inside the block become GarminError."""
     try:
         with PersonalApiAuthenticator(bearer_token_cache_file=token_cache) as auth:
             token = auth.obtain_token(api_key)
-        with GarminPersonalApiClient(token.access_token, session=_session()) as client:
+        client = Client(token.access_token, session=_session())
+        with client:
             yield client
     except HttpError as e:
         hint = " The API key may have expired." if e.status_code in (401, 403) else ""
