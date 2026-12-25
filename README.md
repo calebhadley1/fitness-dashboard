@@ -32,6 +32,12 @@ through its [Python client](https://github.com/garmin/connect-personal-api-pytho
 4. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
 5. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.
 
+## Setup
+
+1. Copy `.env.example` to `.env`, which git ignores.
+2. Create a [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
+   and set it as `GARMIN_PERSONAL_API_KEY` in `.env`.
+
 ## Privacy
 
 This repository is public. Health data, FIT files and API keys stay out of git, including in tests,
