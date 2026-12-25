@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -6,9 +6,10 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fitness_dashboard import config, dashboard
-from fitness_dashboard.records import Activity, Summary
+from fitness_dashboard.models.records import Activity, Summary
 from fitness_dashboard.storage import Storage
 
+NOW = datetime.combine(date.today(), time(8))
 PAGE = Path(config.__file__).with_name("dashboard.py")
 
 
@@ -28,14 +29,10 @@ def test_page_explains_an_empty_database(storage):
 
 @pytest.mark.parametrize("stored", ["nothing", "health", "activity without a duration"])
 def test_page_renders_with_little_data(storage, stored):
-    today = str(date.today())
     if stored == "health":
-        storage.save_daily(
-            [Summary.read({"calendarDate": today, "heartRate": {"restingValue": 50}})]
-        )
+        storage.save_daily([Summary(day=date.today(), resting_hr=50, raw={})])
     if stored == "activity without a duration":
-        record = {"activityId": 1, "startTimeLocal": today, "activityType": {"typeKey": "running"}}
-        storage.save_activities([Activity.read(record)])
+        storage.save_activities([Activity(id=1, started_at=NOW, type="running", raw={})])
     storage.record_sync(datetime.now(), [])
     page = AppTest.from_file(str(PAGE), default_timeout=30).run()
     assert not page.exception
@@ -46,25 +43,10 @@ def test_page_renders_with_little_data(storage, stored):
 def test_page_renders_made_up_data_in_every_range(storage):
     today = date.today()
     storage.save_activities(
-        [
-            Activity.read(
-                {
-                    "activityId": 1,
-                    "startTimeLocal": f"{today} 08:00:00",
-                    "activityType": {"typeKey": "running"},
-                    "duration": 3600,
-                    "activityTrainingLoad": 90,
-                }
-            )
-        ]
+        [Activity(id=1, started_at=NOW, type="running", duration_s=3600, training_load=90, raw={})]
     )
     storage.save_daily(
-        Summary.read(
-            {
-                "calendarDate": str(today - timedelta(n)),
-                "heartRate": {"restingValue": 50 + n % 3},
-            }
-        )
+        Summary(day=today - timedelta(n), resting_hr=50 + n % 3, raw={})
         for n in range(40)
         if n != 5
     )

@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
@@ -10,7 +10,8 @@ from typing import NamedTuple
 
 import pandas as pd
 
-from fitness_dashboard.records import DAILY_KINDS, Activity, Daily
+from fitness_dashboard.models.records import DAILY_KINDS, Activity, DailyRecord
+from fitness_dashboard.models.results import KindReport
 from fitness_dashboard.sports import sport_of
 
 SCHEMA = """
@@ -57,13 +58,8 @@ CREATE TABLE IF NOT EXISTS unread (    -- what the next sync has to fetch again
 """
 
 
-ACTIVITY_NUMBERS = ["duration_s", "distance_m", "avg_hr", "avg_power", "training_load"]
-DAILY_COLUMNS = [
-    name
-    for kind in DAILY_KINDS.values()
-    for name in kind.model_fields
-    if name not in ("raw", "day")
-]
+ACTIVITY_NUMBERS = [name for name in Activity.optional_values() if name != "name"]
+DAILY_NUMBERS = [name for kind in DAILY_KINDS for name in kind.optional_values()]
 
 
 class LastSync(NamedTuple):
@@ -91,11 +87,11 @@ class Storage:
         """Add or update activities."""
         with self._db:
             for a in activities:
-                values = a.model_dump(exclude={"raw"})
+                values = a.model_dump(exclude={"raw", "unreadable"})
                 values["started_at"] = a.started_at.isoformat(sep=" ", timespec="seconds")
                 values["raw"] = json.dumps(a.raw)
                 # A value we could not read must not blank out what was stored before.
-                updates = ", ".join(f"{n} = excluded.{n}" for n in values if n not in a.unread)
+                updates = ", ".join(f"{n} = excluded.{n}" for n in values if n not in a.unreadable)
                 self._db.execute(
                     f"INSERT INTO activities ({', '.join(values)}) "
                     f"VALUES ({','.join('?' * len(values))}) "
@@ -111,12 +107,11 @@ class Storage:
         with self._db:
             self._db.execute("DELETE FROM activities WHERE id = ?", (activity_id,))
 
-    def save_daily(self, records: Iterable[Daily]) -> None:
+    def save_daily(self, records: Iterable[DailyRecord]) -> None:
         """Store daily records. Those of the same day share a row."""
-        kinds = {model: kind for kind, model in DAILY_KINDS.items()}
         with self._db:
             for record in records:
-                values = record.model_dump(exclude={"raw", "day"})
+                values = record.model_dump(exclude={"raw", "unreadable", "day"})
                 # A value that is missing this time must not blank out what was stored before.
                 updates = ", ".join(f"{n} = coalesce(excluded.{n}, {n})" for n in values)
                 self._db.execute(
@@ -127,20 +122,26 @@ class Storage:
                 )
                 self._db.execute(
                     "INSERT OR REPLACE INTO daily_raw VALUES (?, ?, ?)",
-                    (str(record.day), kinds[type(record)], json.dumps(record.raw)),
+                    (str(record.day), record.kind, json.dumps(record.raw)),
                 )
 
-    def add_unread(self, kind: str, start: date) -> None:
-        """Remember that records of this kind, from this day on, need another try."""
+    def add_unread(self, reports: Iterable[KindReport]) -> None:
+        """Remember the days that need another try."""
         with self._db:
-            self._db.execute("INSERT INTO unread VALUES (?, ?)", (kind, str(start)))
+            self._add_unread(reports)
 
-    def replace_unread(self, starts: Mapping[str, date]) -> None:
+    def replace_unread(self, reports: Iterable[KindReport]) -> None:
+        """Forget the earlier days of these kinds. A finished sync has tried them all again."""
+        reports = list(reports)
         with self._db:
-            self._db.execute("DELETE FROM unread")
             self._db.executemany(
-                "INSERT INTO unread VALUES (?, ?)", [(k, str(day)) for k, day in starts.items()]
+                "DELETE FROM unread WHERE kind = ?", [(r.model.kind,) for r in reports]
             )
+            self._add_unread(reports)
+
+    def _add_unread(self, reports: Iterable[KindReport]) -> None:
+        rows = [(r.model.kind, str(r.retry_from)) for r in reports if r.retry_from]
+        self._db.executemany("INSERT INTO unread VALUES (?, ?)", rows)
 
     def unread_since(self, kinds: Iterable[str]) -> date | None:
         """The first day that needs another try, for any of these kinds."""
@@ -186,7 +187,7 @@ class Storage:
     def daily(self) -> pd.DataFrame:
         frame = pd.read_sql_query("SELECT * FROM daily ORDER BY day", self._db)
         frame["day"] = pd.to_datetime(frame["day"])
-        frame[DAILY_COLUMNS] = frame[DAILY_COLUMNS].astype("float64")
+        frame[DAILY_NUMBERS] = frame[DAILY_NUMBERS].astype("float64")
         return frame
 
     def _scalar(self, sql: str) -> str | None:

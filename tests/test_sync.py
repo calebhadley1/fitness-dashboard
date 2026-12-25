@@ -1,10 +1,11 @@
 from datetime import date, timedelta
 
 import pytest
+from garmin_personal_api import HttpError
 
-from fitness_dashboard.garmin import GarminError
+from fitness_dashboard.app import sync_all
+from fitness_dashboard.garmin.source import PAGE, GarminSource
 from fitness_dashboard.storage import Storage
-from fitness_dashboard.sync import PAGE, Sync
 
 TODAY = date(2030, 3, 15)
 
@@ -37,12 +38,14 @@ class FakeGarmin:
         ]
         return kept[start : start + limit]
 
-    def has_activity(self, activity_id):
-        if activity_id in self.broken_checks:
-            raise GarminError("Garmin answered 403.")
-        return activity_id in self.unlisted or any(
+    def get_activity(self, activity_id):
+        exists = activity_id in self.unlisted or any(
             a.get("activityId") == activity_id for a in self.all
         )
+        if activity_id in self.broken_checks or not exists:
+            status = 403 if activity_id in self.broken_checks else 404
+            raise HttpError(status_code=status, method="GET", url="", response_text="")
+        return {}
 
     def get_daily_summaries(self, start_date, end_date):
         if self.fail_after == len(self.ranges):
@@ -70,7 +73,8 @@ class FakeGarmin:
 
 
 def run(garmin: FakeGarmin, storage: Storage, today: date = TODAY, **kwargs) -> list[str]:
-    return Sync(garmin, storage, sleep=lambda _: None).run(today, **kwargs)
+    source = GarminSource(garmin, sleep=lambda _: None)
+    return sync_all(source, storage, today, **kwargs).problems
 
 
 def unreadable(count: int, kind: str) -> str:
@@ -363,7 +367,6 @@ def test_an_activity_with_a_list_as_its_id_does_not_stop_the_sync():
 def test_an_id_sent_as_text_is_not_checked_for_deletion():
     storage = Storage(":memory:")
     garmin = FakeGarmin([{**activity(1, "2030-03-12"), "activityId": "1"}])
-    garmin.has_activity = lambda activity_id: False
     run(garmin, storage)
     run(garmin, storage)
     assert storage.activities()["id"].tolist() == [1]

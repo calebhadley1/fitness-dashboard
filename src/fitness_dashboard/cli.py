@@ -7,7 +7,7 @@ import sys
 from datetime import date
 
 from fitness_dashboard import app, config, schedule
-from fitness_dashboard.garmin import GarminError
+from fitness_dashboard.failures import SourceFailed
 
 
 def main() -> int:
@@ -36,7 +36,7 @@ def main() -> int:
         else:
             schedule.turn_on(args.hour)
             print(f"Syncing every day at {args.hour:02d}:00.")
-    except (config.ConfigError, GarminError) as e:
+    except (config.ConfigError, SourceFailed) as e:
         print(e, file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as e:

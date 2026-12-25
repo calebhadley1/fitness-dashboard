@@ -5,6 +5,11 @@ import pytest
 from garmin_personal_api import GarminPersonalApiClient, HttpError, PersonalApiAuthenticator
 
 from fitness_dashboard import garmin
+from fitness_dashboard.failures import SourceFailed
+
+
+def source() -> garmin.GarminSource:
+    return garmin.GarminSource(GarminPersonalApiClient("made-up"), pause=0)
 
 
 def test_an_expired_key_is_explained(tmp_path, monkeypatch):
@@ -12,7 +17,7 @@ def test_an_expired_key_is_explained(tmp_path, monkeypatch):
         raise HttpError(status_code=401, method="POST", url="https://x.test", response_text="")
 
     monkeypatch.setattr(PersonalApiAuthenticator, "obtain_token", refuse)
-    with pytest.raises(garmin.GarminError, match="401.*expired"):
+    with pytest.raises(SourceFailed, match="401.*expired"):
         with garmin.connect("made-up", tmp_path / "token.json"):
             pass
 
@@ -25,7 +30,7 @@ def test_has_activity(monkeypatch, status, exists):
         return {}
 
     monkeypatch.setattr(GarminPersonalApiClient, "get_activity", answer)
-    assert garmin.Client("made-up").has_activity(1) is exists
+    assert source().has_activity(1) is exists
 
 
 def test_has_activity_does_not_take_an_outage_for_a_deletion(monkeypatch):
@@ -33,8 +38,8 @@ def test_has_activity_does_not_take_an_outage_for_a_deletion(monkeypatch):
         raise HttpError(status_code=503, method="GET", url="", response_text="")
 
     monkeypatch.setattr(GarminPersonalApiClient, "get_activity", fail)
-    with pytest.raises(garmin.GarminError):
-        garmin.Client("made-up").has_activity(1)
+    with pytest.raises(SourceFailed):
+        source().has_activity(1)
 
 
 def test_signing_in_is_retried(tmp_path, monkeypatch):

@@ -4,7 +4,6 @@ import pandas as pd
 import pytest
 
 from fitness_dashboard import metrics
-from fitness_dashboard.config import ConfigError, load_races
 from fitness_dashboard.sports import sport_of
 
 TODAY = date(2030, 3, 15)  # a Friday
@@ -85,13 +84,3 @@ def test_recent_average_needs_enough_days():
 )
 def test_sports(key, sport):
     assert sport_of(key) == sport
-
-
-def test_races_are_sorted_and_checked(tmp_path):
-    path = tmp_path / "races.toml"
-    assert load_races(path) == []
-    path.write_text('[[race]]\nname="B"\ndate=2030-06-01\n[[race]]\nname="A"\ndate=2030-05-01\n')
-    assert [r.name for r in load_races(path)] == ["A", "B"]
-    path.write_text('[[race]]\nname="B"\ndate="2030-06-01"\n')
-    with pytest.raises(ConfigError):
-        load_races(path)

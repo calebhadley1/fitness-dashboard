@@ -149,7 +149,7 @@ def hover(data: pd.DataFrame, columns: list[str], theme: dict, fmt: str) -> alt.
 
 def race_tiles(today: date) -> None:
     try:
-        races = [r for r in config.load_races() if r.day >= today]
+        races = config.load_races().upcoming(today)
     except config.ConfigError as e:
         st.error(str(e))
         return
@@ -157,15 +157,8 @@ def race_tiles(today: date) -> None:
         st.info("Copy `races.example.toml` to `private/races.toml` to see race countdowns here.")
         return
     for tile, race in zip(st.columns(max(len(races), 3)), races, strict=False):
-        weeks, days = divmod((race.day - today).days, 7)
-        countdown = f"About {weeks} wk" if race.estimated else f"{weeks} wk {days} d"
-        tile.metric(race.name, countdown, border=True)
-        notes = [f"{race.day:%b %d, %Y}"]
-        if race.estimated:
-            notes.append("estimated date")
-        if race.target:
-            notes.append(f"target {race.target}")
-        tile.caption(" · ".join(notes))
+        tile.metric(race.name, race.countdown(today), border=True)
+        tile.caption(race.notes)
 
 
 def recovery_tiles(daily: pd.DataFrame, today: date) -> None:
