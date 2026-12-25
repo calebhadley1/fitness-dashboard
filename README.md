@@ -34,4 +34,5 @@ through its [Python client](https://github.com/garmin/connect-personal-api-pytho
 
 ## Privacy
 
-Health data, FIT files and API keys stay out of git, even though this repository is private.
+This repository is public. Health data, FIT files and API keys stay out of git, including in tests,
+screenshots and examples.
