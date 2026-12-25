@@ -1,0 +1,7 @@
+[server]
+# Health data: only this computer may open the page.
+address = "localhost"
+headless = true
+
+[browser]
+gatherUsageStats = false

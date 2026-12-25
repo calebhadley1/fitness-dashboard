@@ -1,0 +1,15 @@
+# Copy to private/races.toml, which git ignores, and use your own dates.
+
+[[race]]
+name = "Half marathon"
+date = 2027-04-18
+target = "1:50:00"  # optional
+
+[[race]]
+name = "HYROX"
+date = 2027-06-05
+estimated = true  # optional: the date is not confirmed yet
+
+[[race]]
+name = "Olympic triathlon"
+date = 2027-08-22

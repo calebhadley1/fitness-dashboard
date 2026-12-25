@@ -1,0 +1,46 @@
+"""Where things live, and the settings read from git-ignored files."""
+
+import os
+import tomllib
+from pathlib import Path
+
+from dotenv import dotenv_values
+from pydantic import ValidationError
+
+from fitness_dashboard.models.races import Races
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data"
+DB_PATH = DATA / "fitness.db"
+TOKEN_CACHE = DATA / "bearer-token.json"
+RACES_PATH = ROOT / "private" / "races.toml"
+KEY_NAME = "GARMIN_PERSONAL_API_KEY"
+
+
+class ConfigError(Exception):
+    """A setting is missing or unusable."""
+
+
+def api_key(env_file: Path = ROOT / ".env") -> str:
+    key = (os.environ.get(KEY_NAME) or dotenv_values(env_file).get(KEY_NAME) or "").strip()
+    if not key:
+        raise ConfigError(f"{KEY_NAME} is not set. Add it to {env_file}.")
+    return key
+
+
+def load_races(path: Path = RACES_PATH) -> Races:
+    """Read the races. No file means no races yet."""
+    if not path.exists():
+        return Races()
+    try:
+        return Races.model_validate(tomllib.loads(path.read_text()))
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"{path.name} is not valid: {e}") from e
+    except ValidationError as e:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+            for error in e.errors()
+        )
+        raise ConfigError(
+            f"{path.name} is not valid: {problems}. Write dates without quotes, like 2027-05-01."
+        ) from e

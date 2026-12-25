@@ -6,7 +6,7 @@ A personal dashboard that turns my Garmin data into training decisions for three
 - **HYROX**: 8 × 1 km runs, each followed by a workout station
 - **Olympic triathlon**: 1.5 km swim, 40 km bike, 10 km run
 
-Status: planning. No code yet.
+Status: the daily sync and overview page work. Race-specific views come next.
 
 ## What it should answer
 
@@ -24,19 +24,35 @@ through its [Python client](https://github.com/garmin/connect-personal-api-pytho
 - Does not cover everything Garmin Connect shows, so some metrics are calculated here.
 - Keys expire after at most one year. Rate limits exist but are not published.
 
-## Proposed plan
+## Plan
 
-1. **Prove access**: create a key, pull recent data, record what is missing and how far back it goes.
-2. **Sync**: a daily job that stores raw responses and FIT files locally, with a SQLite database on top.
-3. **Dashboard**: race countdowns, weekly volume by sport, training load, recovery trends.
+1. ~~Prove access~~: done. Activities go back to the start of the account.
+2. ~~Sync~~: done. New data goes into a local SQLite database.
+3. ~~Overview page~~: done. Race countdowns, balance across sports, load and recovery.
 4. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
+   This is when FIT files get downloaded.
 5. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.
 
 ## Setup
 
-1. Copy `.env.example` to `.env`, which git ignores.
-2. Create a [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
-   and set it as `GARMIN_PERSONAL_API_KEY` in `.env`.
+You need [uv](https://docs.astral.sh/uv/).
+
+1. Run `uv sync`.
+2. Copy `.env.example` to `.env`, which git ignores. Create a
+   [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
+   and set it as `GARMIN_PERSONAL_API_KEY` there.
+3. Copy `races.example.toml` to `private/races.toml`, also ignored, and set your races.
+
+## Use
+
+| Command | What it does |
+|---|---|
+| `uv run fitness-dashboard sync` | Fetch new data. The first run gets every activity and a year of daily health. |
+| `uv run fitness-dashboard sync --since 2022-01-01` | Also fetch daily health back to an earlier day. |
+| `uv run fitness-dashboard show` | Open the dashboard, visible only to this computer. |
+| `uv run fitness-dashboard schedule --hour 9` | Sync every day at 9:00 (macOS). `--off` stops it. |
+
+The checks to run, the design rules and the review guidelines are in [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md).
 
 ## Privacy
 
