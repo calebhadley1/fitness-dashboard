@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fitness-dashboard"
+version = "0.1.0"
+description = "Personal training dashboard built on my own Garmin data"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "altair>=5.5",
+    "garmin-connect-personal-api-python",
+    "pandas>=2.2",
+    "python-dotenv>=1",
+    "requests>=2.32",
+    "streamlit>=1.46",
+]
+
+[dependency-groups]
+dev = [
+    "pandas-stubs>=3.1.2.261202",
+    "pyright>=1.1.400",
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+fitness-dashboard = "fitness_dashboard.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fitness_dashboard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
