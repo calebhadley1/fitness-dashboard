@@ -55,14 +55,20 @@ def hours_chart(hours: pd.DataFrame, theme: dict) -> alt.Chart:
         alt.DateTime(year=w.year, month=w.month, date=w.day)
         for w in starts[::-1][:: max(1, weeks // 6)]
     ]
-    order = {sport: i for i, sport in enumerate(SPORTS)}
-    data = hours.assign(order=hours["sport"].map(order))
+    data = hours[hours["hours"] > 0].copy()
+    # Every edge is set here. Bars span most of their own week, so they cannot overlap however
+    # narrow the chart is, and Altair does not stack bars whose sides are set.
+    half = pd.Timedelta(days=2.9)
+    data["left"], data["right"] = data["week"] - half, data["week"] + half
+    data = data.sort_values("sport", key=lambda sports: sports.map(SPORTS.index))
+    data["top"] = data.groupby("week")["hours"].cumsum()
+    data["bottom"] = data["top"] - data["hours"]
     return (
-        alt.Chart(data[data["hours"] > 0])
-        .mark_bar(size=24 if weeks <= 26 else 10, stroke=theme["surface"], strokeWidth=1)
+        alt.Chart(data)
+        .mark_rect(stroke=theme["surface"], strokeWidth=1)
         .encode(
             x=alt.X(
-                "week:T",
+                "left:T",
                 title="Week starting",
                 axis=alt.Axis(grid=False, format="%b %d", values=ticks),
             ).scale(
@@ -71,9 +77,10 @@ def hours_chart(hours: pd.DataFrame, theme: dict) -> alt.Chart:
                     (hours["week"].max() + pd.Timedelta(days=4)).isoformat(),
                 ]
             ),
-            y=alt.Y("hours:Q", title="Hours", axis=alt.Axis(tickCount=5)),
+            x2="right:T",
+            y=alt.Y("top:Q", title="Hours", axis=alt.Axis(tickCount=5)),
+            y2="bottom:Q",
             color=alt.Color("sport:N").scale(domain=SPORTS, range=theme["sports"]),
-            order="order:Q",
             tooltip=[
                 alt.Tooltip("week:T", title="Week of", format="%b %d, %Y"),
                 alt.Tooltip("sport:N", title="Sport"),
@@ -211,8 +218,10 @@ def main() -> None:
     if synced is None:
         st.warning("No finished sync yet. Run `fitness-dashboard sync`, then reload.")
         return
-    st.caption(f"Synced {synced:%b %d, %Y at %H:%M}")
-    if datetime.now() - synced > STALE_AFTER:
+    st.caption(f"Synced {synced.finished_at:%b %d, %Y at %H:%M}")
+    if synced.skipped:
+        st.warning(f"The last sync skipped {synced.skipped} records it could not read.")
+    if datetime.now() - synced.finished_at > STALE_AFTER:
         st.warning("This data is more than a day old. Run `fitness-dashboard sync` to refresh it.")
 
     race_tiles(today)
@@ -232,7 +241,10 @@ def main() -> None:
         show(hours_chart(hours, theme), theme, 300)
     with right:
         st.subheader("Training load")
-        st.caption("Garmin's load per activity. Above the average means you are building.")
+        st.caption(
+            "Added up here from Garmin's load for each activity: the last 7 days, "
+            "and the weekly average of the last 28."
+        )
         show(load_chart(load, theme), theme, 300)
 
     st.subheader("Recovery")

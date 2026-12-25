@@ -8,6 +8,7 @@ from datetime import date
 
 from fitness_dashboard import app, config, schedule
 from fitness_dashboard.garmin import GarminError
+from fitness_dashboard.sync import SyncError
 
 
 def main() -> int:
@@ -15,7 +16,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     sync = commands.add_parser("sync", help="fetch new Garmin data")
     sync.add_argument(
-        "--since", type=date.fromisoformat, help="fetch again from this day (YYYY-MM-DD)"
+        "--since", type=date.fromisoformat, help="also fetch back to this day (YYYY-MM-DD)"
     )
     commands.add_parser("show", help="open the dashboard")
     plan = commands.add_parser("schedule", help="sync every day (macOS)")
@@ -36,7 +37,7 @@ def main() -> int:
         else:
             schedule.turn_on(args.hour)
             print(f"Syncing every day at {args.hour:02d}:00.")
-    except (config.ConfigError, GarminError) as e:
+    except (config.ConfigError, GarminError, SyncError) as e:
         print(e, file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as e:

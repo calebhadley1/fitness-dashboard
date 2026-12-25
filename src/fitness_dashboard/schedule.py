@@ -27,6 +27,7 @@ def job(hour: int) -> dict[str, Any]:
 
 def turn_on(hour: int) -> None:
     turn_off()
+    config.DATA.mkdir(mode=0o700, exist_ok=True)  # launchd will not create it for the log.
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps(job(hour)))
     _launchctl("bootstrap", f"gui/{os.getuid()}", str(PLIST))

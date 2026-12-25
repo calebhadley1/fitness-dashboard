@@ -48,7 +48,7 @@ You need [uv](https://docs.astral.sh/uv/).
 | Command | What it does |
 |---|---|
 | `uv run fitness-dashboard sync` | Fetch new data. The first run gets every activity and a year of daily health. |
-| `uv run fitness-dashboard sync --since 2022-01-01` | Fetch again from an earlier day. |
+| `uv run fitness-dashboard sync --since 2022-01-01` | Also fetch daily health back to an earlier day. |
 | `uv run fitness-dashboard show` | Open the dashboard, visible only to this computer. |
 | `uv run fitness-dashboard schedule --hour 9` | Sync every day at 9:00 (macOS). `--off` stops it. |
 

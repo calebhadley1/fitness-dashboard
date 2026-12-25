@@ -1,26 +1,23 @@
 """The SQLite database. All SQL lives here."""
 
 import json
-import logging
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
 import pandas as pd
 
+from fitness_dashboard.records import DAILY_KINDS, Activity, Daily
 from fitness_dashboard.sports import sport_of
-
-log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activities (
     id INTEGER PRIMARY KEY,
     started_at TEXT NOT NULL,          -- local time
     type TEXT NOT NULL,                -- Garmin's type key
-    sport TEXT NOT NULL,
     name TEXT,
     duration_s REAL,
     distance_m REAL,
@@ -49,49 +46,24 @@ CREATE TABLE IF NOT EXISTS daily_raw (
     raw TEXT NOT NULL,
     PRIMARY KEY (day, kind)
 );
-CREATE TABLE IF NOT EXISTS syncs (finished_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS syncs (
+    finished_at TEXT NOT NULL,
+    skipped INTEGER NOT NULL           -- records that could not be read
+);
 """
 
 
-def _dig(record: dict[str, Any] | None, *path: str) -> Any:
-    value: Any = record
-    for key in path:
-        if not isinstance(value, dict):
-            return None
-        value = value.get(key)
-    return value
+DAILY_COLUMNS = [
+    name
+    for kind in DAILY_KINDS.values()
+    for name in kind.model_fields
+    if name not in ("raw", "day")
+]
 
 
-# Each daily column: the kind of record it comes from, and the path inside it.
-DAILY_COLUMNS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "steps": ("summary", ("movement", "steps", "value")),
-    "resting_hr": ("summary", ("heartRate", "restingValue")),
-    "stress_avg": ("summary", ("stress", "avgLevel")),
-    "body_battery_high": ("summary", ("bodyBattery", "maxValue")),
-    "sleep_s": ("sleep", ("sleepTimeSeconds",)),
-    "sleep_score": ("sleep", ("sleepScores", "overall", "value")),
-    "hrv": ("hrv", ("lastNightAvg",)),
-    "hrv_low": ("hrv", ("baseline", "balancedLow")),
-    "hrv_high": ("hrv", ("baseline", "balancedUpper")),
-    "vo2_max": ("vo2", ("generic", "vo2MaxPreciseValue")),
-}
-
-
-def _activity_row(record: dict[str, Any]) -> tuple[Any, ...]:
-    type_key = record["activityType"]["typeKey"]
-    return (
-        record["activityId"],
-        str(datetime.fromisoformat(record["startTimeLocal"])),
-        type_key,
-        sport_of(type_key),
-        record.get("activityName"),
-        record.get("duration"),
-        record.get("distance"),
-        record.get("averageHR"),
-        record.get("avgPower"),
-        record.get("activityTrainingLoad"),
-        json.dumps(record),
-    )
+class LastSync(NamedTuple):
+    finished_at: datetime
+    skipped: int
 
 
 class Storage:
@@ -110,19 +82,26 @@ class Storage:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def save_activities(self, records: Iterable[Any]) -> None:
-        """Add or update activities. Malformed ones are logged and skipped."""
-        rows, skipped = [], 0
-        for record in records:
-            try:
-                rows.append(_activity_row(record))
-            except (KeyError, TypeError, ValueError):
-                skipped += 1
-        if skipped:
-            log.warning("Skipped %d malformed activities", skipped)
+    def save_activities(self, activities: Iterable[Activity]) -> None:
+        """Add or update activities."""
+        rows = [
+            (
+                a.id,
+                a.started_at.isoformat(sep=" ", timespec="seconds"),
+                a.type,
+                a.name,
+                a.duration_s,
+                a.distance_m,
+                a.avg_hr,
+                a.avg_power,
+                a.training_load,
+                json.dumps(a.raw),
+            )
+            for a in activities
+        ]
         with self._db:
             self._db.executemany(
-                f"INSERT OR REPLACE INTO activities VALUES ({','.join('?' * 11)})", rows
+                f"INSERT OR REPLACE INTO activities VALUES ({','.join('?' * 10)})", rows
             )
 
     def activity_ids_since(self, day: date) -> set[int]:
@@ -133,32 +112,34 @@ class Storage:
         with self._db:
             self._db.execute("DELETE FROM activities WHERE id = ?", (activity_id,))
 
-    def save_daily(self, records: dict[date, dict[str, dict[str, Any]]]) -> None:
-        """Store each day's records, keyed by day and then by kind."""
-        names = list(DAILY_COLUMNS)
-        # A kind that is missing this time must not blank out what was stored before.
-        updates = ", ".join(f"{n} = coalesce(excluded.{n}, {n})" for n in names)
+    def save_daily(self, records: Iterable[Daily]) -> None:
+        """Store daily records. Those of the same day share a row."""
+        kinds = {model: kind for kind, model in DAILY_KINDS.items()}
         with self._db:
-            for day, kinds in records.items():
-                values = [_dig(kinds.get(kind), *path) for kind, path in DAILY_COLUMNS.values()]
+            for record in records:
+                values = record.model_dump(exclude={"raw", "day"})
+                # A value that is missing this time must not blank out what was stored before.
+                updates = ", ".join(f"{n} = coalesce(excluded.{n}, {n})" for n in values)
                 self._db.execute(
-                    f"INSERT INTO daily (day, {', '.join(names)}) "
-                    f"VALUES ({','.join('?' * (len(names) + 1))}) "
+                    f"INSERT INTO daily (day, {', '.join(values)}) "
+                    f"VALUES ({','.join('?' * (len(values) + 1))}) "
                     f"ON CONFLICT (day) DO UPDATE SET {updates}",
-                    (str(day), *values),
+                    (str(record.day), *values.values()),
                 )
-                self._db.executemany(
+                self._db.execute(
                     "INSERT OR REPLACE INTO daily_raw VALUES (?, ?, ?)",
-                    [(str(day), kind, json.dumps(raw)) for kind, raw in kinds.items()],
+                    (str(record.day), kinds[type(record)], json.dumps(record.raw)),
                 )
 
-    def record_sync(self, finished_at: datetime) -> None:
+    def record_sync(self, finished_at: datetime, skipped: int) -> None:
         with self._db:
-            self._db.execute("INSERT INTO syncs VALUES (?)", (finished_at.isoformat(),))
+            self._db.execute("INSERT INTO syncs VALUES (?, ?)", (finished_at.isoformat(), skipped))
 
-    def last_sync(self) -> datetime | None:
-        value = self._scalar("SELECT max(finished_at) FROM syncs")
-        return datetime.fromisoformat(value) if value else None
+    def last_sync(self) -> LastSync | None:
+        row = self._db.execute(
+            "SELECT finished_at, skipped FROM syncs ORDER BY finished_at DESC LIMIT 1"
+        ).fetchone()
+        return LastSync(datetime.fromisoformat(row[0]), row[1]) if row else None
 
     def last_activity_day(self) -> date | None:
         value = self._scalar("SELECT max(started_at) FROM activities")
@@ -170,20 +151,21 @@ class Storage:
 
     def activities(self) -> pd.DataFrame:
         frame = pd.read_sql_query(
-            "SELECT id, started_at, type, sport, name, duration_s, distance_m, avg_hr, "
+            "SELECT id, started_at, type, name, duration_s, distance_m, avg_hr, "
             "avg_power, training_load, coalesce(json_extract(raw, '$.isParent'), 0) AS is_parent "
             "FROM activities ORDER BY started_at",
             self._db,
         )
         frame["started_at"] = pd.to_datetime(frame["started_at"])
         frame["is_parent"] = frame["is_parent"].astype(bool)
+        # Not stored, so a change to the grouping applies to old activities too.
+        frame["sport"] = frame["type"].map(sport_of)
         return frame
 
     def daily(self) -> pd.DataFrame:
         frame = pd.read_sql_query("SELECT * FROM daily ORDER BY day", self._db)
         frame["day"] = pd.to_datetime(frame["day"])
-        numbers = list(DAILY_COLUMNS)
-        frame[numbers] = frame[numbers].astype("float64")
+        frame[DAILY_COLUMNS] = frame[DAILY_COLUMNS].astype("float64")
         return frame
 
     def _scalar(self, sql: str) -> str | None:

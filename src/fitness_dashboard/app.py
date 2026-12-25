@@ -14,8 +14,8 @@ def run_sync(since: date | None) -> None:
     key = config.api_key()
     config.DATA.mkdir(mode=0o700, exist_ok=True)
     with garmin.connect(key, config.TOKEN_CACHE) as client, Storage(config.DB_PATH) as storage:
-        Sync(client, storage).run(date.today(), since)
-        storage.record_sync(datetime.now())
+        skipped = Sync(client, storage).run(date.today(), since)
+        storage.record_sync(datetime.now(), skipped)
 
 
 def show_dashboard() -> int:

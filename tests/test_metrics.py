@@ -72,6 +72,11 @@ def test_recent_average_needs_enough_days():
     ("key", "sport"),
     [
         ("track_running", "Run"),
+        ("ultra_run", "Run"),
+        ("obstacle_run", "Run"),
+        ("e_bike_fitness", "Bike"),
+        ("e_bike_mountain", "Bike"),
+        ("cyclocross", "Bike"),
         ("virtual_ride", "Bike"),
         ("open_water_swimming", "Swim"),
         ("indoor_climbing", "Other"),
