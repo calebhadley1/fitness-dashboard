@@ -20,8 +20,9 @@ Report a finding only with a file and line, a concrete failure or cost, and the 
 
 - Check the change against the Design section of `AGENTS.md`. Breaking one of its rules is an important finding, not a nit. The cost to report is what the next change of that kind would have to work around.
 - Check whether the change copies an existing pattern that breaks those rules, not only whether it matches the code around it.
+- For each class the change adds or grows, say its job in one sentence. If that needs an "and", or a fix added a second job to it, report it.
 - Is this the simplest design that serves the intended use?
-- Flag layers, options and abstractions with only one use and no planned second one.
+- Flag layers, options and abstractions with only one use and no planned second one. The job classes and the `garmin/` and `models/` folders are deliberate.
 - Flag new lint exemptions and type-check ignores without a stated reason.
 
 ## Code

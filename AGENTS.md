@@ -26,14 +26,17 @@ Judge designs against this. Anything built for more than this needs a reason.
 
 ## Design
 
-- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin.py`, SQL in `storage.py`, Streamlit and Altair in `dashboard.py`. If the rule blocks you, move the code. Don't add an exemption.
+- Each job is a class with one reason to change, and gets its collaborators through the constructor. A job returns what it did as a value. It does not keep state from one run to the next.
+- Vendor code belongs in its own adapter, which returns our models and reports errors with the exceptions in `failures.py`. Nothing outside `garmin/` knows Garmin's endpoints, paging, field names or odd answers.
+- Types used by several modules go in `models/`. A type used by one module stays there. Put logic about a model's own data in its methods.
+- Validate config and Garmin's answers with pydantic models. What cannot be read is counted, shown on the page and fetched again by the next sync.
+- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, Streamlit and Altair in `dashboard.py`. If the rule blocks you, move the code. Don't add an exemption.
+- `storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
-- `metrics.py` holds every calculation, as plain functions that take data and today's date. `dashboard.py` only displays results.
-- Every record from Garmin goes through a pydantic model in `records.py` before anything else uses it. What it cannot read is counted, shown on the page and fetched again by the next sync.
-- Classes get their collaborators through the constructor.
+- `metrics.py` holds every calculation on stored data, as plain functions that take data and today's date. `dashboard.py` only displays results.
 - Store Garmin's raw record beside the columns taken from it, so a new column can be filled without fetching again.
 - Before writing custom parsing, validation or retry code, look for a library that does it, and say in the PR what you found.
-- Propose a short design and wait for the owner's approval before adding a data source, a page, a dependency or a storage change.
+- Propose a short design and wait for the owner's approval before adding a data source, a page, a dependency or a storage change, or a class that other modules will use.
 
 ## Training data
 
