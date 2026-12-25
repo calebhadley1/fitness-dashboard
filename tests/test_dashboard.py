@@ -26,6 +26,23 @@ def test_page_explains_an_empty_database(storage):
     assert "No finished sync" in page.warning[0].value
 
 
+@pytest.mark.parametrize("stored", ["nothing", "health", "activity without a duration"])
+def test_page_renders_with_little_data(storage, stored):
+    today = str(date.today())
+    if stored == "health":
+        storage.save_daily(
+            [Summary.read({"calendarDate": today, "heartRate": {"restingValue": 50}})]
+        )
+    if stored == "activity without a duration":
+        record = {"activityId": 1, "startTimeLocal": today, "activityType": {"typeKey": "running"}}
+        storage.save_activities([Activity.read(record)])
+    storage.record_sync(datetime.now(), [])
+    page = AppTest.from_file(str(PAGE), default_timeout=30).run()
+    assert not page.exception
+    assert not page.warning
+    assert "Recovery" in [heading.value for heading in page.subheader]
+
+
 def test_page_renders_made_up_data_in_every_range(storage):
     today = date.today()
     storage.save_activities(
@@ -51,14 +68,14 @@ def test_page_renders_made_up_data_in_every_range(storage):
         for n in range(40)
         if n != 5
     )
-    storage.record_sync(datetime.now(), skipped=3)
+    storage.record_sync(datetime.now(), ["Made-up problem."])
     (config.DB_PATH.parent / "races.toml").write_text(
         f'[[race]]\nname = "Test race"\ndate = {today + timedelta(15)}\n'
         f'[[race]]\nname = "Later race"\ndate = {today + timedelta(73)}\nestimated = true\n'
     )
     page = AppTest.from_file(str(PAGE), default_timeout=30).run()
     assert not page.exception
-    assert "skipped 3 records" in page.warning[0].value
+    assert page.warning[0].value == "Made-up problem."
     assert page.metric[0].value == "2 wk 1 d"
     assert page.metric[1].value == "About 10 wk"
     assert any("estimated date" in c.value for c in page.caption)

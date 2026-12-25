@@ -219,8 +219,8 @@ def main() -> None:
         st.warning("No finished sync yet. Run `fitness-dashboard sync`, then reload.")
         return
     st.caption(f"Synced {synced.finished_at:%b %d, %Y at %H:%M}")
-    if synced.skipped:
-        st.warning(f"The last sync skipped {synced.skipped} records it could not read.")
+    for problem in synced.problems:
+        st.warning(problem)
     if datetime.now() - synced.finished_at > STALE_AFTER:
         st.warning("This data is more than a day old. Run `fitness-dashboard sync` to refresh it.")
 

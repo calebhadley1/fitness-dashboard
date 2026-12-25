@@ -4,7 +4,7 @@ import pytest
 
 from fitness_dashboard.garmin import GarminError
 from fitness_dashboard.storage import Storage
-from fitness_dashboard.sync import PAGE, Sync, SyncError
+from fitness_dashboard.sync import PAGE, Sync
 
 TODAY = date(2030, 3, 15)
 
@@ -61,14 +61,21 @@ class FakeGarmin:
     def get_daily_hrv_summaries(self, start_date, end_date):
         if self.hrv is None:
             return None
-        return {"hrvSummaries": [{"calendarDate": str(end_date), "lastNightAvg": self.hrv}]}
+        usual = {"balancedLow": 40, "balancedUpper": 60}
+        night = {"calendarDate": str(end_date), "lastNightAvg": self.hrv, "baseline": usual}
+        return {"hrvSummaries": [night]}
 
     def get_daily_vo2_max(self, start_date, end_date):
         return []
 
 
-def run(garmin: FakeGarmin, storage: Storage, today: date = TODAY, **kwargs) -> int:
+def run(garmin: FakeGarmin, storage: Storage, today: date = TODAY, **kwargs) -> list[str]:
     return Sync(garmin, storage, sleep=lambda _: None).run(today, **kwargs)
+
+
+def unreadable(count: int, kind: str) -> str:
+    records = "record" if count == 1 else "records"
+    return f"Could not fully read {count} {kind} {records}. The next sync tries again."
 
 
 def days_covered(garmin: FakeGarmin) -> set[date]:
@@ -128,7 +135,6 @@ def test_many_missing_activities_are_kept_without_asking_about_each(caplog):
         {**activity(2, "x"), "activityType": 1},
         {**activity(2, "2030-03-12"), "activityId": None},
         {**activity(2, "2030-03-12"), "activityId": "x"},
-        {**activity(2, "2030-03-12"), "distance": {"value": 1}},
         {**activity(2, "2030-03-12"), "startTimeLocal": "2030-03-12T08:00:00Z"},
     ],
 )
@@ -136,9 +142,9 @@ def test_a_malformed_activity_is_skipped_and_logged(bad, caplog):
     storage = Storage(":memory:")
     garmin = FakeGarmin([activity(1, "2030-03-12"), bad, activity(3, "2030-03-13")])
     run(garmin, storage)
-    assert run(garmin, storage) == 1
+    assert run(garmin, storage) == [unreadable(1, "activity")]
     assert storage.activities()["id"].tolist() == [1, 3]
-    assert "Skipped 1 malformed" in caplog.text
+    assert "Could not fully read 1 " in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -147,25 +153,22 @@ def test_a_malformed_activity_is_skipped_and_logged(bad, caplog):
         None,
         {},
         {"calendarDate": "soon"},
-        {"calendarDate": "2030-03-14", "heartRate": {"restingValue": [1]}},
     ],
 )
-def test_a_malformed_day_is_skipped_and_logged(bad, caplog):
+def test_a_malformed_day_is_skipped_and_counted(bad):
     garmin, storage = FakeGarmin([]), Storage(":memory:")
     garmin.bad_days = [bad]
-    assert run(garmin, storage) == len(garmin.ranges)
+    assert run(garmin, storage) == [unreadable(len(garmin.ranges), "daily summary")]
     assert storage.daily().iloc[-1]["resting_hr"] == 48
-    assert "Skipped 1 malformed" in caplog.text
 
 
 def test_a_night_without_sleep_is_not_malformed():
     """Garmin sends a placeholder with an empty date for each one."""
     garmin, storage = FakeGarmin([]), Storage(":memory:")
     garmin.get_daily_sleep_summaries = lambda start, end: [{"calendarDate": None, "retro": False}]
-    assert run(garmin, storage) == 0
+    assert run(garmin, storage) == []
     garmin.get_daily_sleep_summaries = lambda start, end: [{"date": "2030-03-12"}]
-    with pytest.raises(SyncError, match="sleep"):
-        run(garmin, storage)
+    assert run(garmin, storage) == [unreadable(1, "sleep")]
 
 
 def test_a_missing_record_keeps_the_stored_value():
@@ -242,19 +245,128 @@ def test_a_failed_deletion_check_keeps_the_activity_and_the_health_data(caplog):
     assert "403" in caplog.text
 
 
-def test_a_sync_that_can_read_no_activity_fails_after_saving_the_rest():
+def test_an_unreadable_kind_is_reported_and_the_rest_is_saved():
     storage = Storage(":memory:")
     renamed = [{"activityId": i, "start": "2030-03-12"} for i in range(5)]
-    with pytest.raises(SyncError, match="activity"):
-        run(FakeGarmin(renamed), storage)
+    problems = run(FakeGarmin(renamed), storage)
+    assert problems == [unreadable(5, "activity")]
     assert storage.daily().iloc[-1]["resting_hr"] == 48
 
 
-def test_a_changed_answer_format_fails_the_sync():
+def test_a_changed_answer_format_is_reported():
     garmin = FakeGarmin([activity(1, "2030-03-12")])
     garmin.get_daily_summaries = lambda start, end: {"rows": []}
-    with pytest.raises(SyncError, match="summary"):
-        run(garmin, Storage(":memory:"))
+    problems = run(garmin, Storage(":memory:"))
+    assert problems == [unreadable(14, "daily summary")]  # One for each four weeks.
+
+
+def test_one_bad_record_of_a_rare_kind_does_not_fail_the_sync():
+    garmin = FakeGarmin([activity(1, "2030-03-12")])
+    garmin.get_daily_vo2_max = lambda start, end: (
+        [{"generic": {"calendarDate": "soon"}}] if end == TODAY else []
+    )
+    assert run(garmin, Storage(":memory:")) == [unreadable(1, "VO2 max")]
+
+
+def every_night(start, end):
+    days = [start + timedelta(n) for n in range((end - start).days + 1)]
+    return [{"calendarDate": str(day), "sleepTimeSeconds": 28000} for day in days]
+
+
+def test_days_that_could_not_be_read_are_filled_in_once_they_can_be():
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.get_daily_sleep_summaries = every_night
+    run(garmin, storage)
+    garmin.get_daily_sleep_summaries = lambda start, end: [{"date": "2030-03-20"}]
+    for n in range(1, 31):
+        assert run(garmin, storage, TODAY + timedelta(n))
+    garmin.get_daily_sleep_summaries = every_night
+    assert run(garmin, storage, TODAY + timedelta(31)) == []
+    nights = storage.daily().set_index("day")["sleep_s"].dropna()
+    assert len(nights) == 365 + 31 + 1
+    garmin.ranges.clear()
+    run(garmin, storage, TODAY + timedelta(32))
+    assert len(garmin.ranges) == 1  # Back to the usual two weeks.
+
+
+def test_an_interrupted_sync_remembers_what_it_could_not_read():
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.get_daily_sleep_summaries = lambda start, end: [{"date": "2029-03-20"}]
+    garmin.fail_after = 10
+    with pytest.raises(ConnectionError):
+        run(garmin, storage)
+    garmin.fail_after = None
+    garmin.get_daily_sleep_summaries = every_night
+    assert run(garmin, storage) == []
+    assert storage.daily()["sleep_s"].notna().sum() == 366
+
+
+def test_an_activity_that_could_not_be_read_is_fetched_again_later():
+    storage = Storage(":memory:")
+    bad = {**activity(1, "2029-06-01"), "startTimeLocal": None}
+    run(FakeGarmin([bad, activity(2, "2030-03-12")]), storage)
+    fixed = FakeGarmin([activity(1, "2029-06-01"), activity(2, "2030-03-12")])
+    assert run(fixed, storage) == []
+    assert storage.activities()["id"].tolist() == [1, 2]
+
+
+def test_one_unreadable_value_keeps_the_rest_of_the_record():
+    storage = Storage(":memory:")
+    run(FakeGarmin([{**activity(1, "2030-03-12"), "averageHR": 140}]), storage)
+    changed = {**activity(1, "2030-03-12"), "averageHR": "n/a", "duration": 1800}
+    assert run(FakeGarmin([changed]), storage) == [unreadable(1, "activity")]
+    row = storage.activities().iloc[0]
+    assert (row["duration_s"], row["avg_hr"]) == (1800, 140)  # Garmin's last readable value.
+
+
+@pytest.mark.parametrize("bad", [[1], {"restingValue": [1]}, 48])
+def test_a_value_in_another_shape_is_counted(bad):
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.bad_days = [{"calendarDate": "2030-03-10", "heartRate": bad}]
+    assert run(garmin, storage) == [unreadable(len(garmin.ranges), "daily summary")]
+
+
+def test_a_wrong_date_does_not_start_a_huge_refetch():
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.bad_days = [{"calendarDate": "0001-01-01", "heartRate": 48}]
+    run(garmin, storage)
+    assert storage.unread_since(["summary"]) == TODAY - timedelta(365)
+
+
+def test_a_renamed_value_is_reported():
+    garmin = FakeGarmin([])
+    garmin.get_daily_sleep_summaries = lambda start, end: [
+        {"calendarDate": night["calendarDate"], "sleepSeconds": 28000}
+        for night in every_night(start, end)
+    ]
+    (problem,) = run(garmin, Storage(":memory:"))
+    assert "None of the 366 sleep records has a sleep time." in problem
+
+
+def test_values_garmin_sometimes_leaves_out_are_not_a_problem():
+    without_load = [activity(i, "2030-03-12") for i in range(1, 9)]
+    for record in without_load[1:]:
+        del record["activityTrainingLoad"]
+    assert run(FakeGarmin(without_load), Storage(":memory:")) == []
+
+
+def test_an_activity_with_a_list_as_its_id_does_not_stop_the_sync():
+    storage = Storage(":memory:")
+    run(FakeGarmin([activity(1, "2030-03-12")]), storage)
+    garmin = FakeGarmin(
+        [activity(1, "2030-03-12"), {**activity(2, "2030-03-13"), "activityId": [2]}]
+    )
+    assert run(garmin, storage) == [unreadable(1, "activity")]
+    assert garmin.ranges[-1][1] == TODAY
+
+
+def test_an_id_sent_as_text_is_not_checked_for_deletion():
+    storage = Storage(":memory:")
+    garmin = FakeGarmin([{**activity(1, "2030-03-12"), "activityId": "1"}])
+    garmin.has_activity = lambda activity_id: False
+    run(garmin, storage)
+    run(garmin, storage)
+    assert storage.activities()["id"].tolist() == [1]
 
 
 def test_fractions_of_a_second_do_not_break_reading():

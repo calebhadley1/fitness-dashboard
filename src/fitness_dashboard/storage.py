@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
@@ -48,11 +48,16 @@ CREATE TABLE IF NOT EXISTS daily_raw (
 );
 CREATE TABLE IF NOT EXISTS syncs (
     finished_at TEXT NOT NULL,
-    skipped INTEGER NOT NULL           -- records that could not be read
+    problems TEXT NOT NULL             -- a JSON list of sentences for the page
+);
+CREATE TABLE IF NOT EXISTS unread (    -- what the next sync has to fetch again
+    kind TEXT NOT NULL,
+    start TEXT NOT NULL
 );
 """
 
 
+ACTIVITY_NUMBERS = ["duration_s", "distance_m", "avg_hr", "avg_power", "training_load"]
 DAILY_COLUMNS = [
     name
     for kind in DAILY_KINDS.values()
@@ -63,7 +68,7 @@ DAILY_COLUMNS = [
 
 class LastSync(NamedTuple):
     finished_at: datetime
-    skipped: int
+    problems: list[str]
 
 
 class Storage:
@@ -84,25 +89,19 @@ class Storage:
 
     def save_activities(self, activities: Iterable[Activity]) -> None:
         """Add or update activities."""
-        rows = [
-            (
-                a.id,
-                a.started_at.isoformat(sep=" ", timespec="seconds"),
-                a.type,
-                a.name,
-                a.duration_s,
-                a.distance_m,
-                a.avg_hr,
-                a.avg_power,
-                a.training_load,
-                json.dumps(a.raw),
-            )
-            for a in activities
-        ]
         with self._db:
-            self._db.executemany(
-                f"INSERT OR REPLACE INTO activities VALUES ({','.join('?' * 10)})", rows
-            )
+            for a in activities:
+                values = a.model_dump(exclude={"raw"})
+                values["started_at"] = a.started_at.isoformat(sep=" ", timespec="seconds")
+                values["raw"] = json.dumps(a.raw)
+                # A value we could not read must not blank out what was stored before.
+                updates = ", ".join(f"{n} = excluded.{n}" for n in values if n not in a.unread)
+                self._db.execute(
+                    f"INSERT INTO activities ({', '.join(values)}) "
+                    f"VALUES ({','.join('?' * len(values))}) "
+                    f"ON CONFLICT (id) DO UPDATE SET {updates}",
+                    tuple(values.values()),
+                )
 
     def activity_ids_since(self, day: date) -> set[int]:
         rows = self._db.execute("SELECT id FROM activities WHERE started_at >= ?", (str(day),))
@@ -131,15 +130,35 @@ class Storage:
                     (str(record.day), kinds[type(record)], json.dumps(record.raw)),
                 )
 
-    def record_sync(self, finished_at: datetime, skipped: int) -> None:
+    def add_unread(self, kind: str, start: date) -> None:
+        """Remember that records of this kind, from this day on, need another try."""
         with self._db:
-            self._db.execute("INSERT INTO syncs VALUES (?, ?)", (finished_at.isoformat(), skipped))
+            self._db.execute("INSERT INTO unread VALUES (?, ?)", (kind, str(start)))
+
+    def replace_unread(self, starts: Mapping[str, date]) -> None:
+        with self._db:
+            self._db.execute("DELETE FROM unread")
+            self._db.executemany(
+                "INSERT INTO unread VALUES (?, ?)", [(k, str(day)) for k, day in starts.items()]
+            )
+
+    def unread_since(self, kinds: Iterable[str]) -> date | None:
+        """The first day that needs another try, for any of these kinds."""
+        rows = self._db.execute("SELECT kind, start FROM unread").fetchall()
+        wanted = set(kinds)
+        return min((date.fromisoformat(day) for kind, day in rows if kind in wanted), default=None)
+
+    def record_sync(self, finished_at: datetime, problems: list[str]) -> None:
+        with self._db:
+            self._db.execute(
+                "INSERT INTO syncs VALUES (?, ?)", (finished_at.isoformat(), json.dumps(problems))
+            )
 
     def last_sync(self) -> LastSync | None:
         row = self._db.execute(
-            "SELECT finished_at, skipped FROM syncs ORDER BY finished_at DESC LIMIT 1"
+            "SELECT finished_at, problems FROM syncs ORDER BY finished_at DESC LIMIT 1"
         ).fetchone()
-        return LastSync(datetime.fromisoformat(row[0]), row[1]) if row else None
+        return LastSync(datetime.fromisoformat(row[0]), json.loads(row[1])) if row else None
 
     def last_activity_day(self) -> date | None:
         value = self._scalar("SELECT max(started_at) FROM activities")
@@ -158,6 +177,8 @@ class Storage:
         )
         frame["started_at"] = pd.to_datetime(frame["started_at"])
         frame["is_parent"] = frame["is_parent"].astype(bool)
+        # A column without any value would otherwise not count as numbers.
+        frame[ACTIVITY_NUMBERS] = frame[ACTIVITY_NUMBERS].astype("float64")
         # Not stored, so a change to the grouping applies to old activities too.
         frame["sport"] = frame["type"].map(sport_of)
         return frame
