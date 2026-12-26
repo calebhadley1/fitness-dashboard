@@ -1,6 +1,6 @@
 """Turns the errors of Garmin's client into ours."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 import requests
@@ -10,7 +10,7 @@ from fitness_dashboard.failures import SourceFailed
 
 
 @contextmanager
-def translated_errors() -> Iterator[None]:
+def translated_errors() -> Generator[None]:
     try:
         yield
     except HttpError as e:

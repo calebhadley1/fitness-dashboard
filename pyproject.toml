@@ -59,6 +59,7 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 
 [tool.pyright]
 include = ["src"]
+reportDeprecated = "error"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"

@@ -1,6 +1,6 @@
 """Signing in to Garmin, and retrying requests that fail."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from fitness_dashboard.garmin.source import GarminSource
 
 
 @contextmanager
-def connect(api_key: str, token_cache: Path) -> Iterator[GarminSource]:
+def connect(api_key: str, token_cache: Path) -> Generator[GarminSource]:
     """Sign in and yield the source. Raises SourceFailed if Garmin refuses."""
     with (
         translated_errors(),
