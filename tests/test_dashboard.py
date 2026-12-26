@@ -6,14 +6,15 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from fitness_dashboard import config
-from fitness_dashboard.dashboard import overview
+from fitness_dashboard.dashboard import main
 from fitness_dashboard.dashboard.charts.hours import hours_chart
 from fitness_dashboard.dashboard.theme import LIGHT
+from fitness_dashboard.dashboard.views.metrics import RANGES
 from fitness_dashboard.models.records import Activity, Summary
 from fitness_dashboard.storage import Storage
 
 NOW = datetime.combine(date.today(), time(8))
-PAGE = Path(overview.__file__)
+METRICS = "views/metrics.py"
 
 
 @pytest.fixture
@@ -24,8 +25,13 @@ def storage(tmp_path, monkeypatch):
         yield storage
 
 
+def open_page(path: str = "views/goals.py") -> AppTest:
+    app = AppTest.from_file(str(Path(main.__file__)), default_timeout=30).run()
+    return app.switch_page(path).run()
+
+
 def test_page_explains_an_empty_database(storage):
-    page = AppTest.from_file(str(PAGE), default_timeout=30).run()
+    page = open_page()
     assert not page.exception
     assert "No finished sync" in page.warning[0].value
 
@@ -37,7 +43,7 @@ def test_page_renders_with_little_data(storage, stored):
     if stored == "activity without a duration":
         storage.save_activities([Activity(id=1, started_at=NOW, type="running", raw={})])
     storage.record_sync(datetime.now(), [])
-    page = AppTest.from_file(str(PAGE), default_timeout=30).run()
+    page = open_page(METRICS)
     assert not page.exception
     assert not page.warning
     assert "Recovery" in [heading.value for heading in page.subheader]
@@ -54,22 +60,55 @@ def test_page_renders_made_up_data_in_every_range(storage):
         if n != 5
     )
     storage.record_sync(datetime.now(), ["Made-up problem."])
-    (config.DB_PATH.parent / "races.toml").write_text(
-        f'[[race]]\nname = "Test race"\ndate = {today + timedelta(15)}\n'
-        f'[[race]]\nname = "Later race"\ndate = {today + timedelta(73)}\nestimated = true\n'
-    )
-    page = AppTest.from_file(str(PAGE), default_timeout=30).run()
+    page = open_page(METRICS)
     assert not page.exception
+    assert page.title[0].value == "Metrics"
     assert page.warning[0].value == "Made-up problem."
-    assert page.metric[0].value == "2 wk 1 d"
-    assert page.metric[1].value == "About 10 wk"
-    assert any("estimated date" in c.value for c in page.caption)
     for choice in ("6 months", "1 year"):
         page.segmented_control[0].set_value(choice).run()
         assert not page.exception
 
 
-@pytest.mark.parametrize("weeks", overview.RANGES.values())
+def test_goals_shows_each_race_with_the_training_in_its_sports(storage):
+    today = date.today()
+    storage.save_activities(
+        [
+            Activity(id=1, started_at=NOW - timedelta(2), type="running", duration_s=7200),
+            Activity(id=2, started_at=NOW - timedelta(40), type="road_biking", duration_s=3600),
+        ]
+    )
+    storage.record_sync(datetime.now(), ["Made-up problem."])
+    (config.DB_PATH.parent / "races.toml").write_text(
+        f'[[race]]\nname="Tri"\nkind="triathlon"\ndate={today + timedelta(15)}\n'
+        f'[[race]]\nname="Other race"\ndate={today + timedelta(73)}\nestimated=true\n'
+    )
+    page = open_page()
+    assert not page.exception
+    assert page.title[0].value == "Goals"
+    assert page.warning[0].value == "Made-up problem."
+    assert [race.value for race in page.metric] == ["2 wk 1 d", "About 10 wk"]
+    assert any("estimated date" in c.value for c in page.caption)
+    (training,) = page.dataframe
+    assert training.value[
+        ["Sport", "Weekly average, 4 weeks", "Last session"]
+    ].to_numpy().tolist() == [
+        ["Run", "0.5 h", "2 days ago"],
+        ["Bike", "0.0 h", "40 days ago"],
+        ["Swim", "0.0 h", "Never recorded"],
+    ]
+    assert any("`kind`" in c.value for c in page.caption)
+
+
+@pytest.mark.parametrize("text", ["", "[[race]\n"])
+def test_goals_explains_missing_or_broken_races(storage, text):
+    storage.record_sync(datetime.now(), [])
+    (config.DB_PATH.parent / "races.toml").write_text(text)
+    page = open_page()
+    assert not page.exception
+    assert "races.toml" in (page.error or page.info)[0].value
+
+
+@pytest.mark.parametrize("weeks", RANGES.values())
 def test_weekly_bars_do_not_overlap(weeks):
     starts = pd.date_range(end="2030-03-11", periods=weeks, freq="7D")
     hours = pd.DataFrame({"week": starts, "sport": "Run", "hours": 1.0})

@@ -36,6 +36,6 @@ def sync_all(
 
 
 def show_dashboard() -> int:
-    page = Path(__file__).parent / "dashboard" / "overview.py"
+    page = Path(__file__).parent / "dashboard" / "main.py"
     command = [sys.executable, "-m", "streamlit", "run", str(page)]
     return subprocess.call(command, cwd=config.ROOT)

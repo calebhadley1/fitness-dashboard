@@ -35,7 +35,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 - `storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
 - `metrics.py` holds every calculation on stored data, as plain functions that take data and today's date. `dashboard/` only displays results.
-- In `dashboard/`, a page file loads data and puts sections in order. `sections/` has one file for each part of a page, `charts/` one for each chart, and `theme.py` the colors. A new part of a page is a new file.
+- In `dashboard/`, `main.py` is the frame around every page: navigation, title and sync status. A file in `views/` loads one page's data, through `data.py` or `config.py`, and puts sections in order. `sections/` has one file for each part of a page, `charts/` one for each chart, and `theme.py` the colors. A new part of a page is a new file.
 - Store Garmin's raw record beside the columns taken from it, so a new column can be filled without fetching again.
 - Before writing custom parsing, validation or retry code, look for a library that does it, and say in the PR what you found.
 - Propose a short design and wait for the owner's approval before adding a data source, a page, a dependency or a storage change, or a class that other modules will use.

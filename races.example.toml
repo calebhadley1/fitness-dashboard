@@ -2,14 +2,17 @@
 
 [[race]]
 name = "Half marathon"
+kind = "half marathon"  # or "hyrox" or "triathlon": shows recent training in its sports
 date = 2027-04-18
 target = "1:50:00"  # optional
 
 [[race]]
 name = "HYROX"
+kind = "hyrox"
 date = 2027-06-05
 estimated = true  # optional: the date is not confirmed yet
 
 [[race]]
 name = "Olympic triathlon"
+kind = "triathlon"
 date = 2027-08-22

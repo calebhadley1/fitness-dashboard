@@ -1,4 +1,4 @@
-"""The numbers behind the overview page. Plain functions of the stored data."""
+"""The numbers behind the pages. Plain functions of the stored data."""
 
 from datetime import date, timedelta
 
