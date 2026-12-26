@@ -69,6 +69,16 @@ def balance(activities: pd.DataFrame, today: date) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def with_sleep_hours(daily: pd.DataFrame) -> pd.DataFrame:
+    return daily.assign(sleep_h=daily["sleep_s"] / 3600)
+
+
+def recent_days(daily: pd.DataFrame, today: date, days: int) -> pd.DataFrame:
+    """The last `days` days. A day without a record in between gets a row without values."""
+    recent = daily[daily["day"] > pd.Timestamp(today - timedelta(days))]
+    return recent.set_index("day").asfreq("D").reset_index() if len(recent) else recent
+
+
 def recent_average(daily: pd.DataFrame, column: str, today: date, days: int) -> float | None:
     """The mean of the last `days` days, or None when fewer than half have a value."""
     recent = daily.loc[daily["day"] > pd.Timestamp(today - timedelta(days)), column].dropna()

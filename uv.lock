@@ -242,7 +242,7 @@ requires-dist = [
     { name = "altair", specifier = ">=5.5" },
     { name = "garmin-connect-personal-api-python" },
     { name = "pandas", specifier = ">=2.2" },
-    { name = "pydantic", specifier = ">=2.10" },
+    { name = "pydantic", specifier = ">=2.11" },
     { name = "python-dotenv", specifier = ">=1" },
     { name = "requests", specifier = ">=2.32" },
     { name = "streamlit", specifier = ">=1.46" },

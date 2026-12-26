@@ -330,9 +330,49 @@ def test_a_value_in_another_shape_is_counted(bad):
     assert run(garmin, storage) == [unreadable(len(garmin.ranges), "daily summary")]
 
 
+def test_a_renamed_group_of_values_is_reported():
+    garmin = FakeGarmin([])
+    garmin.get_daily_summaries = lambda start, end: {
+        "data": [{**night, "pulse": {"restingValue": 48}} for night in every_night(start, end)]
+    }
+    (problem,) = run(garmin, Storage(":memory:"))
+    assert "None of the 366 daily summary records has a resting heart rate." in problem
+
+
+def test_weeks_of_only_cycling_are_not_a_problem():
+    """Garmin then sends VO2 max records without the running part."""
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.get_daily_vo2_max = lambda start, end: [
+        {"generic": None, "cycling": night} for night in every_night(start, end)
+    ]
+    assert run(garmin, storage) == []
+    assert len(storage.daily()) == 366
+
+
+def test_a_vo2_max_record_without_a_running_date_uses_the_cycling_one():
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.get_daily_vo2_max = lambda start, end: [
+        {"generic": {"calendarDate": None}, "cycling": {"calendarDate": str(end)}}
+    ]
+    assert run(garmin, storage) == []
+
+
+def test_a_renamed_vo2_max_value_is_counted_even_among_rides():
+    garmin = FakeGarmin([])
+    garmin.get_daily_vo2_max = lambda start, end: (
+        [
+            {"generic": {"calendarDate": str(end), "vo2Max": 50}, "cycling": None},
+            {"generic": None, "cycling": {"calendarDate": str(start)}},
+        ]
+        if end == TODAY
+        else []
+    )
+    assert run(garmin, Storage(":memory:")) == [unreadable(1, "VO2 max")]
+
+
 def test_a_wrong_date_does_not_start_a_huge_refetch():
     garmin, storage = FakeGarmin([]), Storage(":memory:")
-    garmin.bad_days = [{"calendarDate": "0001-01-01", "heartRate": 48}]
+    garmin.bad_days = [{"calendarDate": "0001-01-01", "heartRate": {"restingValue": "?"}}]
     run(garmin, storage)
     assert storage.unread_since(["summary"]) == TODAY - timedelta(365)
 

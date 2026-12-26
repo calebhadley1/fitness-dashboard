@@ -1,6 +1,6 @@
 """Signing in to Garmin, and retrying requests that fail."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from fitness_dashboard.garmin.source import GarminSource
 
 
 @contextmanager
-def connect(api_key: str, token_cache: Path) -> Iterator[GarminSource]:
+def connect(api_key: str, token_cache: Path) -> Generator[GarminSource]:
     """Sign in and yield the source. Raises SourceFailed if Garmin refuses."""
     with (
         translated_errors(),
@@ -27,10 +27,7 @@ def connect(api_key: str, token_cache: Path) -> Iterator[GarminSource]:
 
 
 def _session() -> requests.Session:
-    """Retry lost connections, rate limits and server errors, waiting as long as Garmin asks.
-
-    The scheduled sync often runs as the computer wakes, before the network is up.
-    """
+    """Retry lost connections, rate limits and server errors, waiting as long as Garmin asks."""
     retry = Retry(
         total=5,  # About a minute in all.
         backoff_factor=2,

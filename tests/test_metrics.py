@@ -84,3 +84,13 @@ def test_recent_average_needs_enough_days():
 )
 def test_sports(key, sport):
     assert sport_of(key) == sport
+
+
+def test_recent_days_shows_a_missing_day_as_a_gap():
+    daily = pd.DataFrame(
+        {"day": pd.to_datetime(["2030-03-01", "2030-03-12", "2030-03-14"]), "hrv": [1.0, 2.0, 3.0]}
+    )
+    recent = metrics.recent_days(daily, TODAY, 5)
+    assert recent["day"].dt.day.tolist() == [12, 13, 14]
+    assert recent["hrv"].isna().tolist() == [False, True, False]
+    assert metrics.recent_days(daily, TODAY, 1).empty

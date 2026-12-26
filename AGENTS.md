@@ -9,7 +9,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 - One user, looking at their own data
 - Syncs about once a day, unattended
 - SQLite on one machine: thousands of activities, a few years of daily records
-- Runs on the owner's Mac. Cloud hosting is planned, so don't build for it yet, but point out anything that would block it.
+- Runs on the owner's Mac for now, with the sync started by hand. Cloud hosting is planned, and the cloud service will schedule the sync, so add no scheduling here. Don't build for the cloud yet, but point out anything that would block it.
 
 ## Commands
 
@@ -27,13 +27,15 @@ Judge designs against this. Anything built for more than this needs a reason.
 ## Design
 
 - Each job is a class with one reason to change, and gets its collaborators through the constructor. A job returns what it did as a value. It does not keep state from one run to the next.
-- Vendor code belongs in its own adapter, which returns our models and reports errors with the exceptions in `failures.py`. Nothing outside `garmin/` knows Garmin's endpoints, paging, field names or odd answers.
+- Vendor code belongs in its own adapter, which returns the types in `models/` and reports errors with the exceptions in `failures.py`. Nothing outside `garmin/` knows Garmin's endpoints, paging or odd answers.
+- Garmin's client returns untyped JSON. `models/records.py` is the only description of it: each value we use is declared once, with its type and its place in Garmin's record. Don't add a second schema or a mapping layer.
 - Types used by several modules go in `models/`. A type used by one module stays there. Put logic about a model's own data in its methods.
 - Validate config and Garmin's answers with pydantic models. What cannot be read is counted, shown on the page and fetched again by the next sync.
-- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, Streamlit and Altair in `dashboard.py`. If the rule blocks you, move the code. Don't add an exemption.
+- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, Streamlit and Altair in `dashboard/`. If the rule blocks you, move the code. Don't add an exemption.
 - `storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
-- `metrics.py` holds every calculation on stored data, as plain functions that take data and today's date. `dashboard.py` only displays results.
+- `metrics.py` holds every calculation on stored data, as plain functions that take data and today's date. `dashboard/` only displays results.
+- In `dashboard/`, a page file loads data and puts sections in order. `sections/` has one file for each part of a page, `charts/` one for each chart, and `theme.py` the colors. A new part of a page is a new file.
 - Store Garmin's raw record beside the columns taken from it, so a new column can be filled without fetching again.
 - Before writing custom parsing, validation or retry code, look for a library that does it, and say in the PR what you found.
 - Propose a short design and wait for the owner's approval before adding a data source, a page, a dependency or a storage change, or a class that other modules will use.
