@@ -1,9 +1,19 @@
 """The races the owner trains for."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from fitness_dashboard.sports import Sport
+
+type Kind = Literal["half marathon", "hyrox", "triathlon"]
+
+SPORTS_OF: dict[Kind, tuple[Sport, ...]] = {
+    "half marathon": ("Run",),
+    "hyrox": ("Run", "Strength"),
+    "triathlon": ("Swim", "Bike", "Run"),
+}
 
 
 class Race(BaseModel):
@@ -11,12 +21,18 @@ class Race(BaseModel):
 
     name: str
     day: Annotated[date, Field(alias="date", strict=True)]
+    kind: Kind | None = None
     target: str | None = None
     estimated: bool = False  # The organizer has not confirmed the date.
 
     def countdown(self, today: date) -> str:
         weeks, days = divmod((self.day - today).days, 7)
         return f"About {weeks} wk" if self.estimated else f"{weeks} wk {days} d"
+
+    @property
+    def sports(self) -> tuple[Sport, ...]:
+        """The sports to train for this race."""
+        return SPORTS_OF[self.kind] if self.kind else ()
 
     @property
     def notes(self) -> str:

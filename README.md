@@ -6,7 +6,7 @@ A personal dashboard that turns my Garmin data into training decisions for three
 - **HYROX**: 8 × 1 km runs, each followed by a workout station
 - **Olympic triathlon**: 1.5 km swim, 40 km bike, 10 km run
 
-Status: the sync and overview page work. The sync is started by hand until the cloud setup runs it daily. Race-specific views come next.
+Status: the sync and two pages work, Goals and Metrics. The sync is started by hand until the cloud setup runs it daily. Race-specific views come next.
 
 ## What it should answer
 
@@ -28,7 +28,7 @@ through its [Python client](https://github.com/garmin/connect-personal-api-pytho
 
 1. ~~Prove access~~: done. Activities go back to the start of the account.
 2. ~~Sync~~: done. New data goes into a local SQLite database.
-3. ~~Overview page~~: done. Race countdowns, balance across sports, load and recovery.
+3. ~~Pages~~: done. Goals has the races and the recent training in their sports. Metrics has balance across sports, load and recovery.
 4. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
    This is when FIT files get downloaded.
 5. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.

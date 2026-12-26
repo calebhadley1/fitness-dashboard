@@ -24,6 +24,7 @@ def test_upcoming_races_are_sorted_and_leave_out_past_ones(tmp_path):
         '[[race]]\nname="A"\ndate="2030-05-01"\n',
         '[[race]]\nname="A"\ndate=2030-05-01T08:00:00\n',
         '[[race]]\nname="A"\n',
+        '[[race]]\nname="A"\ndate=2030-05-01\nkind="marathon"\n',
         'race = "A"\n',
         "[[race]\n",
     ],
