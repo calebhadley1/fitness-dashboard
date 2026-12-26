@@ -18,6 +18,7 @@ from pydantic import (
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     WrapValidator,
+    model_validator,
 )
 
 
@@ -34,6 +35,19 @@ def _none_if_odd(value: Any, check: ValidatorFunctionWrapHandler, info: Validati
 
 Number = Annotated[Annotated[float, Field(allow_inf_nan=False)] | None, WrapValidator(_none_if_odd)]
 Text = Annotated[str | None, WrapValidator(_none_if_odd)]
+
+
+def _in_odd_group(raw: Any, alias: Any) -> bool:
+    """Whether a group on the way to this value is neither an object nor null.
+
+    pydantic takes the value for missing then.
+    """
+    if isinstance(alias, AliasPath):
+        for key in alias.path[:-1]:
+            raw = raw.get(key)
+            if not isinstance(raw, dict):
+                return raw is not None
+    return False
 
 
 class Record(BaseModel):
@@ -53,7 +67,12 @@ class Record(BaseModel):
         """Read Garmin's record. Raises ValidationError if a value we cannot do without is odd."""
         odd: set[str] = set()
         record = cls.model_validate(raw, context=odd, by_alias=True, by_name=False)
-        return record.model_copy(update={"raw": raw, "unreadable": frozenset(odd)})
+        for name in cls.optional_values():
+            if _in_odd_group(raw, cls.model_fields[name].validation_alias):
+                odd.add(name)
+        # Naming the odd values here also marks them as mentioned.
+        update = {**dict.fromkeys(odd), "raw": raw, "unreadable": frozenset(odd)}
+        return record.model_copy(update=update)
 
     @classmethod
     def optional_values(cls) -> list[str]:
@@ -129,6 +148,19 @@ class Vo2(DailyRecord):
         )
     )
     vo2_max: Number = Field(None, validation_alias=AliasPath("generic", "vo2MaxPreciseValue"))
+
+    @model_validator(mode="before")
+    @classmethod
+    def _check_running_part(cls, raw: Any, info: ValidationInfo) -> Any:
+        running = raw.get("generic") if isinstance(raw, dict) else None
+        if not isinstance(running, dict):
+            return raw
+        if running.get("calendarDate") is None:
+            # Without the null, the cycling date counts.
+            return {**raw, "generic": {k: v for k, v in running.items() if k != "calendarDate"}}
+        if "vo2MaxPreciseValue" not in running and info.context is not None:
+            info.context.add("vo2_max")  # A dated running part has always had it.
+        return raw
 
 
 DAILY_KINDS: tuple[type[DailyRecord], ...] = (Summary, Sleep, Hrv, Vo2)

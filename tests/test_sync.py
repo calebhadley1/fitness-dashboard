@@ -323,17 +323,17 @@ def test_one_unreadable_value_keeps_the_rest_of_the_record():
     assert (row["duration_s"], row["avg_hr"]) == (1800, 140)  # Garmin's last readable value.
 
 
-def test_a_value_in_another_shape_is_counted():
+@pytest.mark.parametrize("bad", [[1], {"restingValue": [1]}, 48])
+def test_a_value_in_another_shape_is_counted(bad):
     garmin, storage = FakeGarmin([]), Storage(":memory:")
-    garmin.bad_days = [{"calendarDate": "2030-03-10", "heartRate": {"restingValue": [1]}}]
+    garmin.bad_days = [{"calendarDate": "2030-03-10", "heartRate": bad}]
     assert run(garmin, storage) == [unreadable(len(garmin.ranges), "daily summary")]
 
 
-@pytest.mark.parametrize("group", [[1], 48, None])
-def test_a_group_of_values_in_another_shape_is_reported(group):
+def test_a_renamed_group_of_values_is_reported():
     garmin = FakeGarmin([])
     garmin.get_daily_summaries = lambda start, end: {
-        "data": [{**night, "heartRate": group} for night in every_night(start, end)]
+        "data": [{**night, "pulse": {"restingValue": 48}} for night in every_night(start, end)]
     }
     (problem,) = run(garmin, Storage(":memory:"))
     assert "None of the 366 daily summary records has a resting heart rate." in problem
@@ -347,6 +347,27 @@ def test_weeks_of_only_cycling_are_not_a_problem():
     ]
     assert run(garmin, storage) == []
     assert len(storage.daily()) == 366
+
+
+def test_a_vo2_max_record_without_a_running_date_uses_the_cycling_one():
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.get_daily_vo2_max = lambda start, end: [
+        {"generic": {"calendarDate": None}, "cycling": {"calendarDate": str(end)}}
+    ]
+    assert run(garmin, storage) == []
+
+
+def test_a_renamed_vo2_max_value_is_counted_even_among_rides():
+    garmin = FakeGarmin([])
+    garmin.get_daily_vo2_max = lambda start, end: (
+        [
+            {"generic": {"calendarDate": str(end), "vo2Max": 50}, "cycling": None},
+            {"generic": None, "cycling": {"calendarDate": str(start)}},
+        ]
+        if end == TODAY
+        else []
+    )
+    assert run(garmin, Storage(":memory:")) == [unreadable(1, "VO2 max")]
 
 
 def test_a_wrong_date_does_not_start_a_huge_refetch():
