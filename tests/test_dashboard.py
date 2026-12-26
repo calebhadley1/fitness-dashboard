@@ -5,12 +5,15 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from fitness_dashboard import config, dashboard
+from fitness_dashboard import config
+from fitness_dashboard.dashboard import overview
+from fitness_dashboard.dashboard.charts.hours import hours_chart
+from fitness_dashboard.dashboard.theme import LIGHT
 from fitness_dashboard.models.records import Activity, Summary
 from fitness_dashboard.storage import Storage
 
 NOW = datetime.combine(date.today(), time(8))
-PAGE = Path(config.__file__).with_name("dashboard.py")
+PAGE = Path(overview.__file__)
 
 
 @pytest.fixture
@@ -66,11 +69,11 @@ def test_page_renders_made_up_data_in_every_range(storage):
         assert not page.exception
 
 
-@pytest.mark.parametrize("weeks", dashboard.RANGES.values())
+@pytest.mark.parametrize("weeks", overview.RANGES.values())
 def test_weekly_bars_do_not_overlap(weeks):
     starts = pd.date_range(end="2030-03-11", periods=weeks, freq="7D")
     hours = pd.DataFrame({"week": starts, "sport": "Run", "hours": 1.0})
-    chart = dashboard.hours_chart(hours, dashboard.LIGHT)
+    chart = hours_chart(hours, LIGHT)
     left, right = (edge.sort_values() for edge in _edges(chart, "x"))
     assert (left.iloc[1:].to_numpy() > right.iloc[:-1].to_numpy()).all()
     assert "size" not in chart.to_dict()["mark"]
@@ -81,7 +84,7 @@ def test_sports_stack_within_a_week():
     hours = pd.DataFrame(
         {"week": week, "sport": ["Strength", "Run", "Swim"], "hours": [2.0, 1.5, 0.0]}
     )
-    chart = dashboard.hours_chart(hours, dashboard.LIGHT)
+    chart = hours_chart(hours, LIGHT)
     top, bottom = _edges(chart, "y")
     drawn = dict(zip(chart.data["sport"], zip(bottom, top, strict=True), strict=True))
     assert drawn == {"Run": (0, 1.5), "Strength": (1.5, 3.5)}
