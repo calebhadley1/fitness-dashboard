@@ -6,7 +6,7 @@ A personal dashboard that turns my Garmin data into training decisions for three
 - **HYROX**: 8 × 1 km runs, each followed by a workout station
 - **Olympic triathlon**: 1.5 km swim, 40 km bike, 10 km run
 
-Status: the daily sync and overview page work. Race-specific views come next.
+Status: the sync and overview page work. The sync is started by hand until the cloud setup runs it daily. Race-specific views come next.
 
 ## What it should answer
 
@@ -50,7 +50,6 @@ You need [uv](https://docs.astral.sh/uv/).
 | `uv run fitness-dashboard sync` | Fetch new data. The first run gets every activity and a year of daily health. |
 | `uv run fitness-dashboard sync --since 2022-01-01` | Also fetch daily health back to an earlier day. |
 | `uv run fitness-dashboard show` | Open the dashboard, visible only to this computer. |
-| `uv run fitness-dashboard schedule --hour 9` | Sync every day at 9:00 (macOS). `--off` stops it. |
 
 The checks to run, the design rules and the review guidelines are in [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md).
 

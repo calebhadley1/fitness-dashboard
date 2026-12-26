@@ -9,7 +9,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 - One user, looking at their own data
 - Syncs about once a day, unattended
 - SQLite on one machine: thousands of activities, a few years of daily records
-- Runs on the owner's Mac. Cloud hosting is planned, so don't build for it yet, but point out anything that would block it.
+- Runs on the owner's Mac for now, with the sync started by hand. Cloud hosting is planned, and the cloud service will schedule the sync, so add no scheduling here. Don't build for the cloud yet, but point out anything that would block it.
 
 ## Commands
 
