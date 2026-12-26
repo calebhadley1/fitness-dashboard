@@ -17,7 +17,11 @@ class FetchResult[T: Activity | DailyRecord]:
     model: type[T]
     records: Sequence[T]
     rejected: int  # Records that could not be used at all.
-    seen: frozenset[str]  # Values that at least one record mentioned, even to say it has none.
+
+    @property
+    def seen(self) -> frozenset[str]:
+        """Values that at least one record mentioned, even to say it has none."""
+        return frozenset().union(*(record.model_fields_set for record in self.records))
 
 
 @dataclass(frozen=True)

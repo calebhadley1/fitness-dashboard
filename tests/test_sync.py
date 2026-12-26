@@ -323,16 +323,35 @@ def test_one_unreadable_value_keeps_the_rest_of_the_record():
     assert (row["duration_s"], row["avg_hr"]) == (1800, 140)  # Garmin's last readable value.
 
 
-@pytest.mark.parametrize("bad", [[1], {"restingValue": [1]}, 48])
-def test_a_value_in_another_shape_is_counted(bad):
+def test_a_value_in_another_shape_is_counted():
     garmin, storage = FakeGarmin([]), Storage(":memory:")
-    garmin.bad_days = [{"calendarDate": "2030-03-10", "heartRate": bad}]
+    garmin.bad_days = [{"calendarDate": "2030-03-10", "heartRate": {"restingValue": [1]}}]
     assert run(garmin, storage) == [unreadable(len(garmin.ranges), "daily summary")]
+
+
+@pytest.mark.parametrize("group", [[1], 48, None])
+def test_a_group_of_values_in_another_shape_is_reported(group):
+    garmin = FakeGarmin([])
+    garmin.get_daily_summaries = lambda start, end: {
+        "data": [{**night, "heartRate": group} for night in every_night(start, end)]
+    }
+    (problem,) = run(garmin, Storage(":memory:"))
+    assert "None of the 366 daily summary records has a resting heart rate." in problem
+
+
+def test_weeks_of_only_cycling_are_not_a_problem():
+    """Garmin then sends VO2 max records without the running part."""
+    garmin, storage = FakeGarmin([]), Storage(":memory:")
+    garmin.get_daily_vo2_max = lambda start, end: [
+        {"generic": None, "cycling": night} for night in every_night(start, end)
+    ]
+    assert run(garmin, storage) == []
+    assert len(storage.daily()) == 366
 
 
 def test_a_wrong_date_does_not_start_a_huge_refetch():
     garmin, storage = FakeGarmin([]), Storage(":memory:")
-    garmin.bad_days = [{"calendarDate": "0001-01-01", "heartRate": 48}]
+    garmin.bad_days = [{"calendarDate": "0001-01-01", "heartRate": {"restingValue": "?"}}]
     run(garmin, storage)
     assert storage.unread_since(["summary"]) == TODAY - timedelta(365)
 

@@ -6,9 +6,9 @@ from datetime import date
 from typing import Any
 
 from garmin_personal_api import GarminPersonalApiClient, HttpError
+from pydantic import ValidationError
 
 from fitness_dashboard.garmin.errors import translated_errors
-from fitness_dashboard.garmin.parsing import parse_all
 from fitness_dashboard.models.records import Activity, DailyRecord, Hrv, Sleep, Summary, Vo2
 from fitness_dashboard.models.results import ActivityResult, FetchResult
 
@@ -43,12 +43,10 @@ class GarminSource:
             found += page
             if len(page) < PAGE:
                 break
-        result = parse_all(Activity, found)
+        result = _read(Activity, found)
         ids = [raw.get("activityId") for raw in found if isinstance(raw, dict)]
         listed = {a.id for a in result.records} | {id for id in ids if isinstance(id, int)}
-        return ActivityResult(
-            result.model, result.records, result.rejected, result.seen, frozenset(listed)
-        )
+        return ActivityResult(Activity, result.records, result.rejected, frozenset(listed))
 
     def has_activity(self, activity_id: int) -> bool:
         def exists() -> bool:
@@ -70,10 +68,10 @@ class GarminSource:
         hrv = self._call(client.get_daily_hrv_summaries, start, end)
         vo2 = self._call(client.get_daily_vo2_max, start, end)
         return [
-            parse_all(Summary, _records(summaries, "data")),
-            parse_all(Sleep, _slept(_records(nights))),
-            parse_all(Hrv, _records(hrv, "hrvSummaries")),
-            parse_all(Vo2, _records(vo2)),
+            _read(Summary, _records(summaries, "data")),
+            _read(Sleep, _slept(_records(nights))),
+            _read(Hrv, _records(hrv, "hrvSummaries")),
+            _read(Vo2, _records(vo2)),
         ]
 
     def _call[R](self, request: Callable[..., R], *args: Any, **kwargs: Any) -> R:
@@ -82,6 +80,17 @@ class GarminSource:
             answer = request(*args, **kwargs)
         self._sleep(self._pause)
         return answer
+
+
+def _read[T: Activity | DailyRecord](model: type[T], raws: list[Any]) -> FetchResult[T]:
+    """Read what can be read, and count the records that cannot be used at all."""
+    records: list[T] = []
+    for raw in raws:
+        try:
+            records.append(model.read(raw))
+        except ValidationError:
+            continue
+    return FetchResult(model, records, len(raws) - len(records))
 
 
 def _records(answer: Any, key: str | None = None) -> list[Any]:
