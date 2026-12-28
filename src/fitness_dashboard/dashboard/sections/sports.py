@@ -10,7 +10,7 @@ def show_balance(balance: pd.DataFrame) -> None:
 
 
 def show_sports(balance: pd.DataFrame) -> None:
-    """A table with a row for each sport in `balance`, which comes from `metrics.balance`."""
+    """A table with a row for each sport in `balance`, from `TrainingHistory.balance`."""
     table = pd.DataFrame(
         {
             "Sport": balance["sport"],

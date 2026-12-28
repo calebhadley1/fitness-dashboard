@@ -3,8 +3,8 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from fitness_dashboard import metrics
 from fitness_dashboard.config import ROOT, ConfigError, load_plan
+from fitness_dashboard.metrics import TrainingHistory
 from fitness_dashboard.models.sessions import WEEKDAYS, Session, size
 from fitness_dashboard.sports import sport_of
 
@@ -59,10 +59,11 @@ def results(*rows: tuple[str, str, float | None], race_days=()):
         started_at=pd.to_datetime(data["started_at"]),
         sport=data["type"].map(sport_of),
         duration_s=data["duration_s"].astype("float64"),
+        is_parent=pd.Series(False, index=data.index, dtype=bool),
     )
     plan = load_plan(ROOT / "plan.example.toml")
     week = plan.weeks[1]  # From Monday, February 8, 2027.
-    return metrics.session_results(data, week, plan.sessions(week), race_days)
+    return TrainingHistory(data, week.start).week(week).sessions(plan.sessions(week), race_days)
 
 
 def statuses(result, today=date(2027, 2, 11), synced_on=None):

@@ -64,7 +64,7 @@ src/fitness_dashboard/
   garmin/           adapter for Garmin's API
   sync.py           what to fetch, and what to do with the answer
   storage.py        all SQL
-  metrics.py        every calculation
+  metrics/          every calculation
   models/           validated types for records, races, plans and sessions
   dashboard/        pages, sections and charts
 ```

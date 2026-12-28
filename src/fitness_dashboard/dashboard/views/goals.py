@@ -4,7 +4,7 @@ from datetime import date
 
 import streamlit as st
 
-from fitness_dashboard import config, metrics
+from fitness_dashboard import config
 from fitness_dashboard.dashboard import data
 from fitness_dashboard.dashboard.sections.races import show_races
 
@@ -16,7 +16,7 @@ def main() -> None:
     except config.ConfigError as e:
         st.error(str(e))
         return
-    show_races(races, metrics.balance(data.activities(), today), today)
+    show_races(races, data.training(today).balance(), today)
 
 
 if __name__ == "__main__":

@@ -5,26 +5,27 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from fitness_dashboard import metrics
+from fitness_dashboard.metrics import TrainingHistory
 from fitness_dashboard.models.plan import PlannedWeek
 
 CLOSE_ENOUGH = 5 / 60  # Hours. A session a few minutes short still counts as done.
 
 
-def show_week(activities: pd.DataFrame, week: PlannedWeek, today: date) -> None:
-    progress = metrics.week_progress(activities, week)
+def show_week(training: TrainingHistory, week: PlannedWeek, today: date) -> None:
+    done = training.week(week)
+    progress = done.hours()
     # Extra time in one sport does not make up for a gap in another.
     done_of_plan = (progress["planned"] - progress["left"]).sum()
-    _tiles(activities, week, done_of_plan, today)
+    _tiles(training, week, done_of_plan, today)
     _table(progress, over=week.end < today)
-    unplanned = metrics.unplanned_hours(activities, week)
+    unplanned = done.unplanned_hours()
     if len(unplanned):
         listed = ", ".join(f"{str(t).replace('_', ' ')} {h:.1f} h" for t, h in unplanned.items())
         st.caption(f"Not in the plan: {listed}")
     st.caption("Class counts every activity saved as HIIT or indoor cardio.")
 
 
-def _tiles(activities: pd.DataFrame, week: PlannedWeek, done: float, today: date) -> None:
+def _tiles(training: TrainingHistory, week: PlannedWeek, done: float, today: date) -> None:
     hours, time, run = st.columns(3)
     hours.metric("Done of the plan", f"{done:.1f} of {week.total:g} h", border=True)
     if today < week.start:
@@ -35,11 +36,11 @@ def _tiles(activities: pd.DataFrame, week: PlannedWeek, done: float, today: date
         left = (week.end - today).days + 1
         time.metric("Days left, with today", _days(left), border=True)
 
-    longest = metrics.longest_run_km(activities, week.start, week.end)
+    longest = training.longest_run_km(week.start, week.end)
     ran = "No distance yet" if longest is None else f"{longest:.1f} km"
     run.metric(f"Longest run, {week.longest_run_km:g} km planned", ran, border=True)
     if week.start <= today <= week.end:
-        limit = metrics.run_limit_km(activities, today)
+        limit = training.run_limit_km()
         run.caption(
             "No run with a distance in the last 30 days, so there is no limit to show."
             if limit is None

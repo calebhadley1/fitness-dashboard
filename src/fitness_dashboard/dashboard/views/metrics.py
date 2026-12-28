@@ -4,7 +4,6 @@ from datetime import date
 
 import streamlit as st
 
-from fitness_dashboard import metrics
 from fitness_dashboard.dashboard import data
 from fitness_dashboard.dashboard import theme as themes
 from fitness_dashboard.dashboard.sections.numbers_table import show_numbers
@@ -18,17 +17,17 @@ RANGES = {"3 months": 13, "6 months": 26, "1 year": 52}  # In weeks.
 def main() -> None:
     today = date.today()
     theme = themes.current()
-    activities, daily = data.activities(), data.daily()
+    training, recovery = data.training(today), data.recovery(today)
 
-    show_balance(metrics.balance(activities, today))
+    show_balance(training.balance())
 
     weeks = RANGES[_chosen_range()]
-    hours = metrics.weekly_hours(activities, today, weeks)
-    load = metrics.rolling_load(activities, today, weeks * 7)
-    shown = metrics.recent_days(daily, today, weeks * 7)
+    hours = training.weekly_hours(weeks)
+    load = training.rolling_load(weeks * 7)
+    shown = recovery.recent_days(weeks * 7)
 
     show_training(hours, load, theme)
-    show_recovery(daily, shown, today, theme)
+    show_recovery(recovery, shown, theme)
     show_numbers(hours, load, shown)
 
 
