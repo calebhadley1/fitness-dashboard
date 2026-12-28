@@ -1,11 +1,10 @@
 """Where things live, and the settings read from git-ignored files."""
 
-import os
 import tomllib
 from pathlib import Path
 
-from dotenv import dotenv_values
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fitness_dashboard.models.plan import Plan
 from fitness_dashboard.models.races import Races
@@ -16,18 +15,18 @@ DB_PATH = DATA / "fitness.db"
 TOKEN_CACHE = DATA / "bearer-token.json"
 RACES_PATH = ROOT / "private" / "races.toml"
 PLAN_PATH = ROOT / "private" / "plan.toml"
-KEY_NAME = "GARMIN_PERSONAL_API_KEY"
 
 
 class ConfigError(Exception):
     """A setting is missing or unusable."""
 
 
-def api_key(env_file: Path = ROOT / ".env") -> str:
-    key = (os.environ.get(KEY_NAME) or dotenv_values(env_file).get(KEY_NAME) or "").strip()
-    if not key:
-        raise ConfigError(f"{KEY_NAME} is not set. Add it to {env_file}.")
-    return key
+class Settings(BaseSettings):
+    """Read from environment variables, then from `.env`."""
+
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", hide_input_in_errors=True)
+
+    garmin_personal_api_key: SecretStr = Field(min_length=1)
 
 
 def load_races(path: Path = RACES_PATH) -> Races:
