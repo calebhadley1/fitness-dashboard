@@ -19,6 +19,7 @@ __all__ = [
     "PartHours",
     "Recovery",
     "RollingLoad",
+    "SeasonWeeks",
     "SportBalance",
     "WeeklyHours",
 ]
@@ -116,3 +117,15 @@ class PartHours(_Table):
     planned: Series[float]
     done: Series[float]
     left: Series[float]
+
+
+class SeasonWeeks(_Table):
+    """A row for each week of the plan."""
+
+    week: Series[LocalTime]  # A Monday.
+    phase: Series[str]
+    note: Series[str]
+    planned: Series[float]  # Hours.
+    done: Series[float] = pa.Field(nullable=True)  # Empty if the week is ahead or not synced.
+    status: Series[str]  # Shown on the page.
+    current: Series[bool]  # Today is in this week.

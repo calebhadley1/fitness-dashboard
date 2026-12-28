@@ -8,8 +8,10 @@ from streamlit.testing.v1 import AppTest
 from fitness_dashboard import config
 from fitness_dashboard.dashboard import main
 from fitness_dashboard.dashboard.charts.hours import hours_chart
+from fitness_dashboard.dashboard.charts.season import season_chart
 from fitness_dashboard.dashboard.theme import LIGHT
 from fitness_dashboard.dashboard.views.metrics import RANGES
+from fitness_dashboard.models.races import Race
 from fitness_dashboard.models.records import Activity, Summary
 from fitness_dashboard.storage import Storage
 
@@ -133,6 +135,71 @@ def write_plan(first: date, weeks: int, sessions: str = "") -> None:
         'easy_run_min_per_km=6\nrules=["Made-up rule."]\n[[phase]]\nname="Base"\n'
         f"weeks=[{rows}]\nsessions=[{sessions}]\n"
     )
+
+
+def test_goals_shows_the_season_for_each_part(storage):
+    monday = date.today() - timedelta(date.today().weekday())
+    storage.save_activities([Activity(id=1, started_at=NOW, type="running", duration_s=1800)])
+    storage.record_sync(datetime.now(), [])
+    write_plan(monday, 3)
+    (config.DB_PATH.parent / "races.toml").write_text(
+        f'[[race]]\nname="In the plan"\ndate={monday + timedelta(16)}\nestimated=true\n'
+        f'[[race]]\nname="After the plan"\ndate={monday + timedelta(90)}\n'
+    )
+    page = open_page()
+    assert not page.exception
+    weeks = page.dataframe[0].value
+    assert weeks["Planned"].to_list() == ["4.00 h"] * 3
+    assert weeks["Done"].to_list() == ["0.50 h", "", ""]
+    assert weeks["Status"].to_list() == ["This week", "Ahead", "Ahead"]
+    page.segmented_control[0].set_value("Swim").run()
+    assert not page.exception
+    assert page.dataframe[0].value["Done"].to_list() == ["0.00 h", "", ""]
+
+
+def test_goals_says_when_the_season_is_not_synced(storage):
+    monday = date.today() - timedelta(date.today().weekday())
+    storage.record_sync(datetime.now() - timedelta(20), [])
+    write_plan(monday - timedelta(7), 3)
+    page = open_page()
+    assert not page.exception
+    assert any("Your last sync was on" in c.value for c in page.caption)
+
+
+def test_goals_shows_the_season_without_races_and_races_without_the_plan(storage):
+    storage.record_sync(datetime.now(), [])
+    write_plan(date.today() - timedelta(date.today().weekday()), 2)
+    races = config.DB_PATH.parent / "races.toml"
+    races.write_text("[[race]\n")
+    page = open_page()
+    assert "races.toml" in page.error[0].value
+    assert page.subheader[0].value == "Season"
+    races.write_text(f'[[race]]\nname="Tri"\ndate={date.today() + timedelta(15)}\n')
+    (config.DB_PATH.parent / "plan.toml").write_text("[[phase]\n")
+    page = open_page()
+    assert "plan.toml" in page.error[0].value
+    assert page.metric[0].value == "2 wk 1 d"
+
+
+def test_the_season_chart_marks_only_races_inside_the_plan():
+    weeks = pd.DataFrame(
+        {
+            "week": pd.date_range("2030-03-04", periods=3, freq="7D"),
+            "phase": "Base",
+            "note": "",
+            "planned": 4.0,
+            "done": [3.0, 1.0, None],
+            "status": ["Over", "This week", "Ahead"],
+            "current": [False, True, False],
+        }
+    )
+    races = [
+        Race(name="Last day", date=date(2030, 3, 24), estimated=True),
+        Race(name="Day after", date=date(2030, 3, 25)),
+    ]
+    drawn = str(season_chart(weeks, races, LIGHT).to_dict())
+    assert "Last day, estimated date" in drawn
+    assert "Day after" not in drawn
 
 
 def test_this_week_opens_first_and_compares_plan_with_done(storage):
