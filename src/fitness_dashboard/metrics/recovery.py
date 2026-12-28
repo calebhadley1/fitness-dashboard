@@ -29,5 +29,10 @@ class RecoveryHistory:
         recent = self._last(days)[column].dropna()
         return float(recent.mean()) if len(recent) * 2 >= days else None
 
+    def hrv_nights(self, days: int) -> tuple[int, int]:
+        """Nights of the last `days` with an HRV and a usual range, and those below the range."""
+        recent = self._last(days).dropna(subset=[Recovery.hrv, Recovery.hrv_low])
+        return len(recent), int((recent[Recovery.hrv] < recent[Recovery.hrv_low]).sum())
+
     def _last(self, days: int) -> Frame[Recovery]:
         return self._daily[self._daily[Recovery.day] > pd.Timestamp(self._today - timedelta(days))]

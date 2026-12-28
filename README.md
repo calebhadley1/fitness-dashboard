@@ -94,6 +94,7 @@ Then fill in the three files. Git ignores `.env`, `private/` and `data/`, where 
 ```bash
 uv run fitness-dashboard sync
 uv run fitness-dashboard show
+uv run fitness-dashboard review  # the facts about last week, as JSON
 ```
 
 Good to know:

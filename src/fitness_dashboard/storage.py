@@ -6,13 +6,12 @@ from collections.abc import Iterable
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
-from typing import NamedTuple
 
 import pandas as pd
 
 from fitness_dashboard.models.frames import Activities, Daily, Frame
 from fitness_dashboard.models.records import Activity, DailyRecord
-from fitness_dashboard.models.results import KindReport
+from fitness_dashboard.models.results import KindReport, LastSync
 from fitness_dashboard.sports import sport_of
 
 SCHEMA = """
@@ -57,11 +56,6 @@ CREATE TABLE IF NOT EXISTS unread (    -- what the next sync has to fetch again
     start TEXT NOT NULL
 );
 """
-
-
-class LastSync(NamedTuple):
-    finished_at: datetime
-    problems: list[str]
 
 
 class Storage:

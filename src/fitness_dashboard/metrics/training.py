@@ -75,6 +75,10 @@ class TrainingHistory:
             )
         return SportBalance.validate(pd.DataFrame(rows))
 
+    def hours_between(self, first: date, last: date) -> float:
+        """Hours of all training between two days, both included."""
+        return float(self._between(first, last)[Activities.duration_s].sum()) / 3600
+
     def longest_run_km(self, first: date, last: date) -> float | None:
         """The longest run between two days, both included, or None without a recorded distance."""
         activities = self._between(first, last)

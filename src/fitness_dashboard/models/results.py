@@ -2,8 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
-from typing import Self
+from datetime import date, datetime
+from typing import NamedTuple, Self
 
 from fitness_dashboard.models.records import Activity, DailyRecord
 
@@ -94,3 +94,10 @@ class SyncReport:
     @property
     def problems(self) -> list[str]:
         return [problem for kind in (self.activities, *self.daily) for problem in kind.problems]
+
+
+class LastSync(NamedTuple):
+    """The last sync that finished."""
+
+    finished_at: datetime
+    problems: list[str]

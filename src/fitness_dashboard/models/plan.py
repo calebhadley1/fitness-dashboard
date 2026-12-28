@@ -122,6 +122,9 @@ class Plan(BaseModel):
         weeks_in = (today - self.weeks[0].start).days // 7
         return min(max(weeks_in, 0), len(self.weeks) - 1)
 
+    def week_of(self, day: date) -> PlannedWeek | None:
+        return next((week for week in self.weeks if week.start <= day <= week.end), None)
+
     def phase_label(self, week: PlannedWeek) -> str:
         phase = self._phase(week)
         return f"{phase.name}, week {phase.weeks.index(week) + 1} of {len(phase.weeks)}"

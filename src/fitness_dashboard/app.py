@@ -3,12 +3,15 @@
 import logging
 import subprocess
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fitness_dashboard import config, garmin
+from fitness_dashboard.failures import NothingToReview
 from fitness_dashboard.garmin import GarminSource
+from fitness_dashboard.metrics import WeekReview
 from fitness_dashboard.models.results import SyncReport
+from fitness_dashboard.models.review import WeekFacts
 from fitness_dashboard.storage import Storage
 from fitness_dashboard.sync import ActivitySync, DailySync
 
@@ -35,6 +38,20 @@ def sync_all(
     for problem in report.problems:
         log.warning(problem)
     return report
+
+
+def review_week(today: date, day: date | None = None) -> WeekFacts:
+    """The facts for the week with this day, or for the last week that is over."""
+    plan, races = config.load_plan(), config.load_races()
+    day = day or today - timedelta(today.weekday() + 1)  # Last Sunday.
+    week = plan.week_of(day)
+    if week is None:
+        raise NothingToReview(f"{day} is not in your plan. Choose a day that is, with --week.")
+    if week.start > today:
+        raise NothingToReview(f"The week of {week.start} has not started yet.")
+    with Storage(config.DB_PATH) as storage:
+        activities, daily, synced = storage.activities(), storage.daily(), storage.last_sync()
+    return WeekReview(activities, daily, plan, races, synced, week, today).facts()
 
 
 def show_dashboard() -> int:
