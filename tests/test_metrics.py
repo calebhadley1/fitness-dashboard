@@ -55,6 +55,13 @@ def test_balance_reports_a_sport_never_done():
     assert pd.isna(rows.loc["Swim", "days_since"])
 
 
+def test_balance_leaves_out_activities_dated_in_the_future():
+    # A watch with a wrong clock can date one there.
+    activities = frame(("2030-03-13 06:00", "Run", 3600, 80), ("2030-03-18 06:00", "Run", 7200, 80))
+    run = metrics.balance(activities, TODAY).set_index("sport").loc["Run"]
+    assert (run["last_7"], run["days_since"]) == (1, 2)
+
+
 def test_metrics_accept_an_empty_history():
     assert metrics.weekly_hours(frame(), TODAY, 4)["hours"].sum() == 0
     assert metrics.rolling_load(frame(), TODAY, 7)["Last 7 days"].sum() == 0
