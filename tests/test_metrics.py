@@ -107,6 +107,12 @@ def test_sports(key, sport):
     assert sport_of(key) == sport
 
 
+def test_recovery_leaves_out_the_days_after_today():
+    history = RecoveryHistory(hrv({"2030-03-14": 1, "2030-03-15": 3, "2030-03-16": 50}), TODAY)
+    assert history.average("hrv", 2) == 2
+    assert history.recent_days(7)["day"].dt.day.to_list() == [14, 15]
+
+
 def test_recent_days_shows_a_missing_day_as_a_gap():
     daily = hrv({"2030-03-01": 1, "2030-03-12": 2, "2030-03-14": 3})
     recent = RecoveryHistory(daily, TODAY).recent_days(5)
