@@ -29,9 +29,10 @@ through its [Python client](https://github.com/garmin/connect-personal-api-pytho
 1. ~~Prove access~~: done. Activities go back to the start of the account.
 2. ~~Sync~~: done. New data goes into a local SQLite database.
 3. ~~Pages~~: done. Goals has the races and the recent training in their sports. Metrics has balance across sports, load and recovery.
-4. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
+4. **Plan**: a season plan based on sourced notes in [knowledge/](knowledge/README.md), then a page that compares each week with it.
+5. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
    This is when FIT files get downloaded.
-5. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.
+6. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.
 
 ## Setup
 
