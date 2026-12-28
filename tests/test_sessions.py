@@ -5,7 +5,7 @@ import pytest
 
 from fitness_dashboard import metrics
 from fitness_dashboard.config import ROOT, ConfigError, load_plan
-from fitness_dashboard.models.sessions import Session, size
+from fitness_dashboard.models.sessions import WEEKDAYS, Session, size
 from fitness_dashboard.sports import sport_of
 
 MONDAY = date(2030, 3, 11)
@@ -24,12 +24,26 @@ SESSIONS = [
         (1, 8, 1, {"Long run": 60, "Distance": 60}),  # Too little left for the other two
         (1, 12, 0, {"Long run": 60}),  # Never more than the week's hours
         (0, 0, 0, {}),
+        (0.5, 0, 0, {"Short run": 30}),  # No long run this week
+        (62 / 60, 10, 0, {"Long run": 62}),  # Two minutes are no session
     ],
 )
 def test_sessions_are_sized_from_the_hours(run, km, swim, minutes):
     planned = size(SESSIONS, MONDAY, {"Run": run, "Swim": swim}, km, easy_pace=6)
     assert {s.name: s.minutes for s in planned} == minutes
     assert [s.day for s in planned] == sorted(s.day for s in planned)
+
+
+@pytest.mark.parametrize("shares", [(0.9, 0.1), (0.33, 0.33, 0.34), (0.3, 0.3, 0.2, 0.2)])
+def test_no_session_is_shorter_than_a_few_minutes(shares):
+    sessions = [
+        Session(day=day, name=day, part="Swim", share=share)
+        for day, share in zip(WEEKDAYS, shares, strict=False)
+    ]
+    for total in range(5, 200):
+        minutes = [s.minutes for s in size(sessions, MONDAY, {"Swim": total / 60}, 0, easy_pace=6)]
+        assert sum(minutes) == total
+        assert min(minutes) > 2
 
 
 def test_the_example_fills_every_hour():
@@ -39,7 +53,7 @@ def test_the_example_fills_every_hour():
     assert [s.name for s in plan.sessions(plan.weeks[2])] == ["Easy run", "Easy swim"]
 
 
-def results(*rows: tuple[str, str, float | None]):
+def results(*rows: tuple[str, str, float | None], race_days=()):
     data = pd.DataFrame(rows, columns=["started_at", "type", "duration_s"])
     data = data.assign(
         started_at=pd.to_datetime(data["started_at"]),
@@ -48,11 +62,11 @@ def results(*rows: tuple[str, str, float | None]):
     )
     plan = load_plan(ROOT / "plan.example.toml")
     week = plan.weeks[1]  # From Monday, February 8, 2027.
-    return metrics.session_results(data, week, plan.sessions(week))
+    return metrics.session_results(data, week, plan.sessions(week), race_days)
 
 
-def statuses(result, today=date(2027, 2, 11)):
-    return {r.planned.name: r.status(today) for r in result.sessions}
+def statuses(result, today=date(2027, 2, 11), synced_on=None):
+    return {r.planned.name: r.status(today, synced_on or today) for r in result.sessions}
 
 
 def test_sessions_without_training():
@@ -84,6 +98,41 @@ def test_a_session_done_on_another_day_counts():
     assert [(t.part, t.day.day, t.minutes) for t in result.extra] == [("Strength", 12, 20)]
 
 
+def test_a_session_is_not_missed_before_a_later_sync():
+    found = statuses(results(), synced_on=date(2027, 2, 9))
+    assert (found["Strength"], found["Long run"]) == ("Missed", "Not synced yet")
+    assert (found["Bike intervals"], found["Swim"]) == ("Not synced yet", "Today")
+
+
+@pytest.mark.parametrize(
+    ("done", "session", "missed"),
+    [
+        (("2027-02-13 09:00", "road_biking", 3300), "Long ride", "Bike intervals"),
+        (("2027-02-14 09:00", "running", 2700), "Long run", "Run off the bike"),
+        # Cut short on its own day, although the other session is as long.
+        (("2027-02-14 09:00", "road_biking", 1800), "Long ride", "Bike intervals"),
+        # Long, but there is nothing else it could be.
+        (("2027-02-10 09:00", "road_biking", 9000), "Bike intervals", "Long ride"),
+    ],
+)
+def test_training_goes_to_the_session_it_fits(done, session, missed):
+    found = statuses(results(done), today=date(2027, 2, 15))
+    assert (found[session], found[missed]) == ("Done", "Missed")
+
+
+def test_a_race_does_not_fill_sessions_of_other_days():
+    sunday = date(2027, 2, 14)
+    result = results(
+        ("2027-02-14 07:00", "open_water_swimming", 2100),
+        ("2027-02-14 08:00", "road_biking", 4200),
+        race_days={sunday},
+    )
+    found = statuses(result, today=date(2027, 2, 15))
+    assert (found["Swim"], found["Long ride"]) == ("Missed", "Done")
+    assert [(t.part, t.minutes) for t in result.race] == [("Swim", 35)]
+    assert result.extra == []
+
+
 def test_training_in_two_recordings_is_one_session():
     result = results(
         ("2027-02-09 08:00", "running", 600),
@@ -96,6 +145,16 @@ def test_training_in_two_recordings_is_one_session():
 
 
 GOOD = '{day="Mon", name="A", part="Swim"}, {day="Tue", name="B", part="Run", longest_run=true}'
+
+
+def test_a_longest_run_must_fit_the_hours(tmp_path):
+    path = tmp_path / "plan.toml"
+    week = "{start=2030-03-11, swim=1, bike=0, run=1, strength=0, class=0, longest_run_km=11}"
+    path.write_text(
+        f'easy_run_min_per_km=6\n[[phase]]\nname="Base"\nweeks=[{week}]\nsessions=[{GOOD}]\n'
+    )
+    with pytest.raises(ConfigError, match="2030-03-11: a run of 11 km takes about 65 min"):
+        load_plan(path)
 
 
 @pytest.mark.parametrize(

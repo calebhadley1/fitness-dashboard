@@ -6,7 +6,14 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from fitness_dashboard.models.sessions import Part, PlannedSession, Session, check, size
+from fitness_dashboard.models.sessions import (
+    Part,
+    PlannedSession,
+    Session,
+    check,
+    round_to_5,
+    size,
+)
 
 type Hours = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
@@ -80,10 +87,20 @@ class Plan(BaseModel):
     easy_run_min_per_km: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
 
     @model_validator(mode="after")
-    def _pace_is_known(self) -> Self:
-        sessions = [s for p in self.phase for w in p.weeks for s in p.sessions_of(w)]
-        if self.easy_run_min_per_km is None and any(s.longest_run for s in sessions):
-            raise ValueError("a session with longest_run needs easy_run_min_per_km")
+    def _longest_runs_fit(self) -> Self:
+        for phase in self.phase:
+            for week in phase.weeks:
+                if not any(s.longest_run for s in phase.sessions_of(week)):
+                    continue
+                if self.easy_run_min_per_km is None:
+                    raise ValueError("a session with longest_run needs easy_run_min_per_km")
+                needed = round_to_5(week.longest_run_km * self.easy_run_min_per_km)
+                planned = round(week.run * 60)
+                if needed > planned:
+                    raise ValueError(
+                        f"week of {week.start}: a run of {week.longest_run_km:g} km takes about "
+                        f"{needed} min at your easy pace, but the week has {planned} min of running"
+                    )
         return self
 
     @model_validator(mode="after")

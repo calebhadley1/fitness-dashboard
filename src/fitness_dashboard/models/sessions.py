@@ -13,6 +13,8 @@ PARTS: list[Part] = list(get_args(Part.__value__))
 type Weekday = Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WEEKDAYS: list[Weekday] = list(get_args(Weekday.__value__))
 
+SHORTEST = 5  # Minutes. Less than this is not worth a session of its own.
+
 
 @dataclass(frozen=True)
 class PlannedSession:
@@ -26,7 +28,7 @@ class PlannedSession:
     steps: str
 
 
-type Status = Literal["Done", "Partly done", "Missed", "Today", "To do"]
+type Status = Literal["Done", "Partly done", "Missed", "Not synced yet", "Today", "To do"]
 
 
 @dataclass(frozen=True)
@@ -43,11 +45,12 @@ class SessionResult:
     planned: PlannedSession
     done: Training | None
 
-    def status(self, today: date) -> Status:
+    def status(self, today: date, synced_on: date) -> Status:
         if self.done:
             return "Done" if self.done.minutes * 2 >= self.planned.minutes else "Partly done"
         if self.planned.day < today:
-            return "Missed"
+            # Until a later day's sync, the session may have been done without showing up here.
+            return "Missed" if self.planned.day < synced_on else "Not synced yet"
         return "Today" if self.planned.day == today else "To do"
 
 
@@ -55,6 +58,7 @@ class SessionResult:
 class WeekResult:
     sessions: list[SessionResult]
     extra: list[Training]  # Belongs to no session.
+    race: list[Training]  # On a race day, and not planned as a session.
 
 
 class Session(BaseModel, frozen=True, extra="forbid"):
@@ -107,7 +111,7 @@ def size(
             name=s.name,
             part=s.part,
             minutes=minutes[s],
-            run_km=longest_run_km if s.longest_run else None,
+            run_km=(longest_run_km or None) if s.longest_run else None,
             steps=s.steps,
         )
         for s in sessions
@@ -123,13 +127,20 @@ def _divide(sessions: list[Session], total: int, long_run: int) -> dict[Session,
     """Minutes for each session that fits. They always add up to the total."""
     if not total or not sessions:
         return {}
-    first = [s for s in sessions if s.longest_run]
+    first = [s for s in sessions if s.longest_run and long_run]
+    rest = [s for s in sessions if not s.longest_run]
     left = max(total - long_run, 0) if first else total
-    others = [s for s in sessions if not s.longest_run and left * s.share >= max(s.at_least, 1)]
+    others = [s for s in rest if left * s.share >= max(s.at_least, SHORTEST)]
     if not others:
         # Everything goes into one session: the longest run, or the one with the largest share.
-        return {first[0] if first else max(sessions, key=lambda s: s.share): total}
+        return {max(first or rest or sessions, key=lambda s: s.share): total}
+    minutes = {s: long_run for s in first}
     shares = sum(s.share for s in others)
-    minutes = {s: round_to_5(left * s.share / shares) for s in others}
-    minutes[others[-1]] += left - sum(minutes.values())
-    return {**{s: long_run for s in first}, **minutes}
+    share = used = 0
+    for session in others:
+        # Rounding the running total keeps every length above zero.
+        share += session.share
+        up_to = left if session is others[-1] else round_to_5(left * share / shares)
+        minutes[session] = up_to - used
+        used = up_to
+    return minutes

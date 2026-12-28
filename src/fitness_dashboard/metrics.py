@@ -1,5 +1,6 @@
 """The numbers behind the pages. Plain functions of the stored data."""
 
+from collections.abc import Collection
 from datetime import date, timedelta
 
 import pandas as pd
@@ -98,23 +99,49 @@ def unplanned_hours(activities: pd.DataFrame, week: PlannedWeek) -> pd.Series:
 
 
 def session_results(
-    activities: pd.DataFrame, week: PlannedWeek, planned: list[PlannedSession]
+    activities: pd.DataFrame,
+    week: PlannedWeek,
+    planned: list[PlannedSession],
+    race_days: Collection[date] = (),
 ) -> WeekResult:
-    """What was done for each session: on its own day, or else on the nearest day that week."""
+    """What was done for each session, on its own day or on another day that week.
+
+    A race fills no session planned for another day.
+    """
     left = _training_per_day(_during(activities, week))
+    pairs = [
+        (session, training)
+        for session in planned
+        for training in left
+        if session.part == training.part
+        and (session.day == training.day or training.day not in race_days)
+    ]
     done: dict[PlannedSession, Training] = {}
-    for session in planned:
-        for training in left:
-            if (training.part, training.day) == (session.part, session.day):
-                done[session] = training
-                left.remove(training)
-                break
-    for session in planned:
-        same_part = [training for training in left if training.part == session.part]
-        if session not in done and same_part:
-            done[session] = min(same_part, key=lambda t: (abs((t.day - session.day).days), t.day))
-            left.remove(done[session])
-    return WeekResult([SessionResult(s, done.get(s)) for s in planned], left)
+    for session, training in sorted(pairs, key=lambda pair: _mismatch(*pair)):
+        if session not in done and training in left:
+            done[session] = training
+            left.remove(training)
+    return WeekResult(
+        sessions=[SessionResult(session, done.get(session)) for session in planned],
+        extra=[training for training in left if training.day not in race_days],
+        race=[training for training in left if training.day in race_days],
+    )
+
+
+def _mismatch(session: PlannedSession, training: Training) -> tuple[int, int, float]:
+    """How badly they fit. The best pairs are matched first.
+
+    Less than planned on the right day is a session cut short. More than twice as much is more
+    likely another session that was moved.
+    """
+    days = abs((training.day - session.day).days)
+    too_long = training.minutes > 2 * session.minutes
+    too_short = training.minutes * 2 < session.minutes
+    if days == 0:
+        rank = 2 if too_long else 0
+    else:
+        rank = 3 if too_long or too_short else 1
+    return rank, days, abs(training.minutes - session.minutes)
 
 
 def _training_per_day(activities: pd.DataFrame) -> list[Training]:
