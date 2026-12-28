@@ -27,6 +27,7 @@ flowchart LR
 2. **Plan.** Claude drafted a season from those notes, my goals, the hours I have and my recent training. I decide what goes in.
 3. **Train.** The watch records, and the sync copies the activities and daily health data into a local database.
 4. **Compare.** The dashboard matches what I did with what was planned.
+5. **Adjust.** Once a week, Claude reads the facts about the last week, asks how it felt, and suggests changes to the plan. I approve each one.
 
 | Page | What it answers |
 |---|---|
@@ -34,7 +35,7 @@ flowchart LR
 | **Goals** | How far away is each race, and how much have I trained for its sports lately? |
 | **Metrics** | How are my sports balanced, and how are load and recovery developing? |
 
-The AI works on the research and the plan, outside the app. The dashboard itself makes no AI calls: its numbers come from tested code.
+The AI works on the research, the plan and [the weekly review](.claude/skills/weekly-review/SKILL.md), outside the app. The app itself makes no AI calls: its numbers come from tested code.
 
 ## Engineering highlights
 
@@ -97,6 +98,8 @@ uv run fitness-dashboard show
 uv run fitness-dashboard review  # the facts about last week, as JSON
 ```
 
+To review a week with [Claude Code](https://claude.com/claude-code), open it in this folder and type `/weekly-review`. It sends the facts about your training and health, and your plan, to Anthropic.
+
 Good to know:
 
 - The first sync gets every activity and a year of daily health data. Add `--since 2022-01-01` to go further back.
@@ -106,7 +109,6 @@ Good to know:
 
 ## What's next
 
-- A weekly review in which AI compares the plan with my data and suggests changes for me to approve
 - Views for each race: half marathon pace, HYROX runs and stations, triathlon splits
 - Sending planned workouts to the watch
 - A daily sync in the cloud
