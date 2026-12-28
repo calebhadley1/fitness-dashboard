@@ -27,18 +27,21 @@ Judge designs against this. Anything built for more than this needs a reason.
 ## Design
 
 - Each job is a class with one reason to change, and gets its collaborators through the constructor. A job returns what it did as a value. It does not keep state from one run to the next.
+- When several functions take the same data, make them methods of a class that gets it once. Its constructor does what must always happen, such as counting a race once, so no caller has to remember it.
+- When a change would give a file a second job, split the file in that change.
 - Vendor code belongs in its own adapter, which returns the types in `models/` and reports errors with the exceptions in `failures.py`. Nothing outside `garmin/` knows Garmin's endpoints, paging or odd answers.
 - Garmin's client returns untyped JSON. `models/records.py` is the only description of it: each value we use is declared once, with its type and its place in Garmin's record. Don't add a second schema or a mapping layer.
 - Types used by several modules go in `models/`. A type used by one module stays there. Put logic about a model's own data in its methods.
-- A table that passes between modules has its columns described once, in `models/frames.py`. Annotate it as `Frame[Activities]`, check it with `Activities.validate` where it is made, and write a column as `Activities.duration_s`, so Pyright finds a wrong name.
+- A table that passes between modules has its columns described once, in `models/frames.py`. Annotate it as `Frame[Activities]`, check it with `Activities.validate` where it is made, and write a column as `Activities.duration_s`, so Pyright finds a wrong name. No signature takes or returns a plain `pd.DataFrame`, and a test checks that.
 - Validate config and Garmin's answers with pydantic models. What cannot be read is counted, shown on the page and fetched again by the next sync.
-- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, pandera in `models/frames.py`, Streamlit and Altair in `dashboard/`. If the rule blocks you, move the code. Don't add an exemption.
+- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, pandera in `models/frames.py`, Streamlit and Altair in `dashboard/`. The same goes for setup: settings are fields of `config.Settings`, commands use Typer in `cli.py`, and logging is set up in `logs.py`. If the rule blocks you, move the code. Don't add an exemption.
 - `storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
 - `metrics/` holds every calculation on stored data. Each class gets its data through the constructor and has one job: `TrainingHistory` covers all training, `WeekProgress` one week against its plan, and `RecoveryHistory` daily health. `dashboard/` only displays results.
 - In `dashboard/`, `main.py` is the frame around every page: navigation, title and sync status. A file in `views/` loads one page's data, through `data.py` or `config.py`, and puts sections in order. `sections/` has one file for each part of a page, `charts/` one for each chart, and `theme.py` the colors. A new part of a page is a new file.
 - Store Garmin's raw record beside the columns taken from it, so a new column can be filled without fetching again.
-- Before writing custom parsing, validation or retry code, look for a library that does it, and say in the PR what you found.
+- Before writing code for a common job, such as parsing, validation, retries, settings or command-line options, look for a library that does it, and say in the PR what you found.
+- Use a library the way it comes. Keep its defaults and let its own errors through. Add an option or a wrapper only for a need you can name in the PR.
 - Propose a short design and wait for the owner's approval before adding a data source, a page, a dependency or a storage change, or a class that other modules will use.
 
 ## Training data
@@ -58,7 +61,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 4. The README still matches.
 5. The PR says what you verified and what you did not.
 
-Keep a PR to one purpose. When the owner corrects you on something that will come up again, propose a rule here, or a lint rule if a tool can check it.
+Keep a PR to one purpose. When the owner corrects you on something that will come up again, propose a rule here, or a lint rule if a tool can check it. When a refactor replaces a pattern, the same PR adds the check that keeps the old one out.
 
 ## Handling review findings
 
