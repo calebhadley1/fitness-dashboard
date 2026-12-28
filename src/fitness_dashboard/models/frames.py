@@ -16,6 +16,7 @@ __all__ = [
     "Activities",
     "Daily",
     "Frame",
+    "LongRuns",
     "PartHours",
     "RaceParts",
     "Recovery",
@@ -141,3 +142,12 @@ class RaceParts(_Table):
     duration_s: Series[float] = pa.Field(nullable=True)  # Of the longest session.
     day: Series[LocalTime] = pa.Field(nullable=True)  # Of the longest session.
     last_day: Series[LocalTime] = pa.Field(nullable=True)  # Empty if the sport was never done.
+
+
+class LongRuns(_Table):
+    """A row for each week of the plan up to a race."""
+
+    week: Series[LocalTime]  # A Monday.
+    planned_km: Series[float]
+    done_km: Series[float] = pa.Field(nullable=True)  # Empty without a run with a distance.
+    status: Series[str]  # Shown on the page.
