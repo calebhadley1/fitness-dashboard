@@ -1,7 +1,5 @@
 """Command line: sync, and open the dashboard."""
 
-from collections.abc import Generator
-from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated
 
@@ -21,16 +19,6 @@ def start() -> None:
     setup_logging()
 
 
-@contextmanager
-def expected_failures() -> Generator[None]:
-    """Show a failure the user can act on as a message, not a traceback."""
-    try:
-        yield
-    except (config.ConfigError, SourceFailed) as e:
-        typer.echo(e, err=True)
-        raise typer.Exit(1) from e
-
-
 @cli.command()
 def sync(
     since: Annotated[
@@ -39,12 +27,14 @@ def sync(
     ] = None,
 ) -> None:
     """Fetch new Garmin data."""
-    with expected_failures():
+    try:
         app.run_sync(since.date() if since else None)
+    except (config.ConfigError, SourceFailed) as e:
+        typer.echo(e, err=True)
+        raise typer.Exit(1) from e
 
 
 @cli.command()
 def show() -> None:
     """Open the dashboard."""
-    with expected_failures():
-        raise typer.Exit(app.show_dashboard())
+    raise typer.Exit(app.show_dashboard())
