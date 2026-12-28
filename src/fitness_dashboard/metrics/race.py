@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from datetime import date, timedelta
+from typing import Literal, NamedTuple
 
 import pandas as pd
 
@@ -10,6 +11,16 @@ from fitness_dashboard.sports import CLASS_TYPES, Sport
 
 WEEKS = 8  # Our own choice: long enough to include a long session after an easy week.
 STRAIGHT_AFTER = pd.Timedelta(minutes=30)  # Time to change, but not to rest.
+
+FASTEST: dict[Literal[1, 10], str] = {
+    1: Activities.fastest_1km_s,
+    10: Activities.fastest_10km_s,
+}
+
+
+class FastestRun(NamedTuple):
+    seconds: float
+    day: date
 
 
 class RacePreparation:
@@ -41,6 +52,15 @@ class RacePreparation:
                 }
             )
         return RaceParts.validate(pd.DataFrame(rows))
+
+    def fastest_run(self, km: Literal[1, 10]) -> FastestRun | None:
+        """Garmin's fastest time over this distance, which can be a stretch of a longer run."""
+        times = self._recent.loc[self._recent[Activities.sport] == "Run", FASTEST[km]]
+        times = times[times > 0]
+        if times.empty:
+            return None
+        started_at = self._recent.loc[times.idxmin(), Activities.started_at]
+        return FastestRun(float(times.min()), started_at.date())
 
     def runs_off_the_bike(self) -> int:
         """Runs that started straight after a ride."""

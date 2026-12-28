@@ -163,7 +163,9 @@ class Storage:
     def activities(self) -> Frame[Activities]:
         frame = pd.read_sql_query(
             "SELECT id, started_at, type, name, duration_s, distance_m, avg_hr, "
-            "avg_power, training_load, coalesce(json_extract(raw, '$.isParent'), 0) AS is_parent "
+            "avg_power, training_load, coalesce(json_extract(raw, '$.isParent'), 0) AS is_parent, "
+            f"{_number('fastestSplit_1000')} AS fastest_1km_s, "
+            f"{_number('fastestSplit_10000')} AS fastest_10km_s "
             "FROM activities ORDER BY started_at",
             self._db,
         )
@@ -177,3 +179,9 @@ class Storage:
     def _scalar(self, sql: str) -> str | None:
         with closing(self._db.execute(sql)) as cursor:
             return cursor.fetchone()[0]
+
+
+def _number(key: str) -> str:
+    """SQL for a number in Garmin's record, or null if Garmin sent something else."""
+    path = f"'$.{key}'"
+    return f"iif(json_type(raw, {path}) IN ('integer', 'real'), json_extract(raw, {path}), NULL)"

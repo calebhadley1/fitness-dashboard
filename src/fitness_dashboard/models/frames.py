@@ -62,6 +62,9 @@ class Activities(_Table):
     avg_power: Series[float] = pa.Field(nullable=True)
     training_load: Series[float] = pa.Field(nullable=True)
     is_parent: Series[bool]  # The overall record of a multisport race.
+    # Garmin's fastest stretch of a run, in seconds. It seems to count pauses.
+    fastest_1km_s: Series[float] = pa.Field(nullable=True)
+    fastest_10km_s: Series[float] = pa.Field(nullable=True)
     sport: Series[str]
 
 

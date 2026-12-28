@@ -134,7 +134,13 @@ def test_goals_shows_the_classes_for_hyrox(storage):
     storage.save_activities(
         [
             Activity(id=1, started_at=NOW - timedelta(3), type="hiit", duration_s=3000),
-            Activity(id=2, started_at=NOW - timedelta(3), type="running", duration_s=1500),
+            Activity(
+                id=2,
+                started_at=NOW - timedelta(3),
+                type="running",
+                duration_s=1500,
+                raw={"fastestSplit_1000": 299.6},
+            ),
         ]
     )
     storage.record_sync(datetime.now(), [])
@@ -147,6 +153,9 @@ def test_goals_shows_the_classes_for_hyrox(storage):
     assert row["Race"] == "8 × 1 km"
     assert row["Longest"] == "No distance recorded"
     assert any("Classes, last 8 weeks: 1," in c.value for c in page.caption)
+    ran = NOW - timedelta(3)
+    fastest = f"Fastest 1 km from Garmin, last 8 weeks: 5:00, on {ran:%b} {ran.day}."
+    assert any(fastest in c.value for c in page.caption)
 
 
 @pytest.mark.parametrize("text", ["", "[[race]\n"])
@@ -204,6 +213,7 @@ def test_goals_shows_the_long_runs_before_a_half_marathon(storage, plan_starts_i
     second = monday + timedelta(7)
     expected = f"before the race week is 7 km, in the week of {second:%b} {second.day}."
     assert any(expected in c.value for c in page.caption) == (plan_starts_in_weeks == 0)
+    assert any("Fastest 10 km" in c.value and "none recorded" in c.value for c in page.caption)
 
 
 def test_goals_says_when_the_season_is_not_synced(storage):

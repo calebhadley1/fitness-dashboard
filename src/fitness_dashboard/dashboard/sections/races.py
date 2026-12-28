@@ -1,6 +1,7 @@
 """Each race's countdown, beside what it asks for and the recent training for it."""
 
 from datetime import date
+from typing import Literal
 
 import pandas as pd
 import streamlit as st
@@ -47,11 +48,27 @@ def _training(race: Race, preparation: RacePreparation) -> None:
         st.caption(
             f"Runs straight after a ride, last {WEEKS} weeks: {preparation.runs_off_the_bike()}"
         )
+    if race.kind == "half marathon":
+        _fastest(preparation, 10)
     if race.kind == "hyrox":
+        _fastest(preparation, 1)
         st.caption(
             f"Classes, last {WEEKS} weeks: {preparation.classes()}, counting every activity "
             "saved as HIIT or indoor cardio. There is no data on the stations."
         )
+
+
+def _fastest(preparation: RacePreparation, km: Literal[1, 10]) -> None:
+    fastest = preparation.fastest_run(km)
+    label = f"Fastest {km} km from Garmin, last {WEEKS} weeks"
+    if fastest is None:
+        st.caption(f"{label}: none recorded")
+        return
+    average = "" if km == 1 else f", {_pace('Run', km, fastest.seconds)}"
+    st.caption(
+        f"{label}: {_time(fastest.seconds)}{average}, on {fastest.day:%b} {fastest.day.day}. "
+        "It can be part of an easy run, so it is not a test of your fitness."
+    )
 
 
 def _long_runs(race: Race, season: SeasonProgress, theme: Theme) -> None:
@@ -119,5 +136,9 @@ def _pace(sport: str, km: float, seconds: float) -> str:
     if sport == "Bike":
         return f"{km / (seconds / 3600):.1f} km/h"
     per, unit = (10, "100 m") if sport == "Swim" else (1, "km")
-    minutes, rest = divmod(round(seconds / km / per), 60)
-    return f"{minutes}:{rest:02d} /{unit}"
+    return f"{_time(seconds / km / per)} /{unit}"
+
+
+def _time(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes}:{rest:02d}"
