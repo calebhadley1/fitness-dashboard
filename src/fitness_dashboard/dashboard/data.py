@@ -4,7 +4,8 @@ from datetime import date
 
 from fitness_dashboard import config
 from fitness_dashboard.metrics import RecoveryHistory, TrainingHistory
-from fitness_dashboard.storage import LastSync, Storage
+from fitness_dashboard.models.results import LastSync
+from fitness_dashboard.storage import Storage
 
 
 def training(today: date) -> TrainingHistory:

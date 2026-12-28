@@ -33,6 +33,11 @@ class WeekProgress:
         )
         return PartHours.validate(table.rename_axis(PartHours.part))
 
+    def done_of_plan(self) -> float:
+        """Planned hours that were done. Extra time in one sport does not make up for another."""
+        hours = self.hours()
+        return float((hours[PartHours.planned] - hours[PartHours.left]).sum())
+
     def unplanned_hours(self) -> pd.Series:
         """Hours of each activity type that the plan has no place for."""
         other = self._activities[~self._part.isin(PARTS)]

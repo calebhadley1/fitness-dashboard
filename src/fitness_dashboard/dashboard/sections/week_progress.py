@@ -14,11 +14,8 @@ CLOSE_ENOUGH = 5 / 60  # Hours. A session a few minutes short still counts as do
 
 def show_week(training: TrainingHistory, week: PlannedWeek, today: date) -> None:
     done = training.week(week)
-    progress = done.hours()
-    # Extra time in one sport does not make up for a gap in another.
-    done_of_plan = (progress[PartHours.planned] - progress[PartHours.left]).sum()
-    _tiles(training, week, done_of_plan, today)
-    _table(progress, over=week.end < today)
+    _tiles(training, week, done.done_of_plan(), today)
+    _table(done.hours(), over=week.end < today)
     unplanned = done.unplanned_hours()
     if len(unplanned):
         listed = ", ".join(f"{str(t).replace('_', ' ')} {h:.1f} h" for t, h in unplanned.items())
