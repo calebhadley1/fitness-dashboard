@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from fitness_dashboard import metrics
+from fitness_dashboard.metrics import RecoveryHistory, TrainingHistory, WeekProgress
 from fitness_dashboard.models.plan import PlannedWeek
 from fitness_dashboard.sports import sport_of
 
@@ -12,7 +12,10 @@ TODAY = date(2030, 3, 15)  # a Friday
 
 def frame(*rows: tuple[str, str, float, float]) -> pd.DataFrame:
     data = pd.DataFrame(rows, columns=["started_at", "sport", "duration_s", "training_load"])
-    return data.assign(started_at=pd.to_datetime(data["started_at"]))
+    return data.assign(
+        started_at=pd.to_datetime(data["started_at"]),
+        is_parent=pd.Series(False, index=data.index, dtype=bool),
+    )
 
 
 ACTIVITIES = frame(
@@ -24,7 +27,9 @@ ACTIVITIES = frame(
 
 
 def test_weekly_hours_split_on_monday_and_fill_gaps():
-    hours = metrics.weekly_hours(ACTIVITIES, TODAY, 12).set_index(["week", "sport"])["hours"]
+    hours = (
+        TrainingHistory(ACTIVITIES, TODAY).weekly_hours(12).set_index(["week", "sport"])["hours"]
+    )
     assert len(hours) == 60
     assert hours[pd.Timestamp("2030-03-04"), "Run"] == 1
     assert hours[pd.Timestamp("2030-03-11"), "Run"] == 0.5
@@ -38,18 +43,19 @@ def test_a_triathlon_is_counted_once_with_or_without_its_legs():
         ("2030-03-15 08:30", "Run", 5400, 150),
         ("2030-03-15 18:00", "Run", 600, 10),  # A separate jog that evening
     ).assign(is_parent=[True, False, False, False])
-    assert metrics.count_races_once(race)["duration_s"].sum() == 7800
-    assert metrics.count_races_once(race.iloc[[0, 3]])["duration_s"].sum() == 7800
+    for activities in (race, race.iloc[[0, 3]]):
+        hours = TrainingHistory(activities, TODAY).weekly_hours(1)["hours"]
+        assert hours.sum() * 3600 == pytest.approx(7800)
 
 
 def test_rolling_load_compares_the_week_with_the_month():
-    last = metrics.rolling_load(ACTIVITIES, TODAY, 30).iloc[-1]
+    last = TrainingHistory(ACTIVITIES, TODAY).rolling_load(30).iloc[-1]
     assert last["Last 7 days"] == 180
     assert last["4-week average"] == 70
 
 
 def test_balance_reports_a_sport_never_done():
-    rows = metrics.balance(ACTIVITIES, TODAY).set_index("sport")
+    rows = TrainingHistory(ACTIVITIES, TODAY).balance().set_index("sport")
     assert rows.loc["Run", "last_7"] == 1.5
     assert rows.loc["Bike", "weekly_avg"] == 0.5
     assert rows.loc["Bike", "days_since"] == 23
@@ -59,20 +65,22 @@ def test_balance_reports_a_sport_never_done():
 def test_balance_leaves_out_activities_dated_in_the_future():
     # A watch with a wrong clock can date one there.
     activities = frame(("2030-03-13 06:00", "Run", 3600, 80), ("2030-03-18 06:00", "Run", 7200, 80))
-    run = metrics.balance(activities, TODAY).set_index("sport").loc["Run"]
+    run = TrainingHistory(activities, TODAY).balance().set_index("sport").loc["Run"]
     assert (run["last_7"], run["days_since"]) == (1, 2)
 
 
 def test_metrics_accept_an_empty_history():
-    assert metrics.weekly_hours(frame(), TODAY, 4)["hours"].sum() == 0
-    assert metrics.rolling_load(frame(), TODAY, 7)["Last 7 days"].sum() == 0
-    assert metrics.balance(frame(), TODAY)["last_7"].sum() == 0
+    assert TrainingHistory(frame(), TODAY).weekly_hours(4)["hours"].sum() == 0
+    assert TrainingHistory(frame(), TODAY).rolling_load(7)["Last 7 days"].sum() == 0
+    assert TrainingHistory(frame(), TODAY).balance()["last_7"].sum() == 0
 
 
 def test_recent_average_needs_enough_days():
-    daily = pd.DataFrame({"day": pd.date_range("2030-03-12", "2030-03-15"), "hrv": [1, 2, 3, None]})
-    assert metrics.recent_average(daily, "hrv", TODAY, 6) == 2
-    assert metrics.recent_average(daily, "hrv", TODAY, 7) is None
+    daily = pd.DataFrame(
+        {"day": pd.date_range("2030-03-12", "2030-03-15"), "hrv": [1, 2, 3, None], "sleep_s": 0.0}
+    )
+    assert RecoveryHistory(daily, TODAY).average("hrv", 6) == 2
+    assert RecoveryHistory(daily, TODAY).average("hrv", 7) is None
 
 
 @pytest.mark.parametrize(
@@ -96,12 +104,16 @@ def test_sports(key, sport):
 
 def test_recent_days_shows_a_missing_day_as_a_gap():
     daily = pd.DataFrame(
-        {"day": pd.to_datetime(["2030-03-01", "2030-03-12", "2030-03-14"]), "hrv": [1.0, 2.0, 3.0]}
+        {
+            "day": pd.to_datetime(["2030-03-01", "2030-03-12", "2030-03-14"]),
+            "hrv": [1.0, 2.0, 3.0],
+            "sleep_s": 0.0,
+        }
     )
-    recent = metrics.recent_days(daily, TODAY, 5)
+    recent = RecoveryHistory(daily, TODAY).recent_days(5)
     assert recent["day"].dt.day.tolist() == [12, 13, 14]
     assert recent["hrv"].isna().tolist() == [False, True, False]
-    assert metrics.recent_days(daily, TODAY, 1).empty
+    assert RecoveryHistory(daily, TODAY).recent_days(1).empty
 
 
 WEEK = PlannedWeek.model_validate(
@@ -124,7 +136,12 @@ def typed(*rows: tuple[str, str, float | None, float | None]) -> pd.DataFrame:
         sport=data["type"].map(sport_of),
         duration_s=data["duration_s"].astype("float64"),
         distance_m=data["distance_m"].astype("float64"),
+        is_parent=pd.Series(False, index=data.index, dtype=bool),
     )
+
+
+def week_of(activities: pd.DataFrame) -> WeekProgress:
+    return TrainingHistory(activities, TODAY).week(WEEK)
 
 
 def test_week_progress_compares_the_plan_with_that_week_only():
@@ -138,7 +155,7 @@ def test_week_progress_compares_the_plan_with_that_week_only():
         ("2030-03-14 09:00", "running", None, None),
         ("2030-03-18 00:00", "lap_swimming", 3600, None),  # Monday after
     )
-    progress = metrics.week_progress(done, WEEK)
+    progress = week_of(done).hours()
     assert progress["done"].to_dict() == {
         "Swim": 0,
         "Bike": 0,
@@ -147,13 +164,13 @@ def test_week_progress_compares_the_plan_with_that_week_only():
         "Class": 0.75,
     }
     assert progress["left"].to_list() == [1, 0, 0.5, 0, 0.25]
-    assert metrics.unplanned_hours(done, WEEK).to_dict() == {"pilates": 1}
+    assert week_of(done).unplanned_hours().to_dict() == {"pilates": 1}
 
 
 def test_week_progress_without_activities():
-    assert metrics.week_progress(typed(), WEEK)["done"].to_list() == [0] * 5
-    assert metrics.unplanned_hours(typed(), WEEK).empty
-    assert metrics.run_limit_km(typed(), TODAY) is None
+    assert week_of(typed()).hours()["done"].to_list() == [0] * 5
+    assert week_of(typed()).unplanned_hours().empty
+    assert TrainingHistory(typed(), TODAY).run_limit_km() is None
 
 
 @pytest.mark.parametrize(
@@ -172,4 +189,4 @@ def test_run_limit_uses_the_longest_run_of_30_days(day, metres, limit):
         ("2030-03-02 08:00", "road_biking", 7200, 50_000),
         ("2030-03-03 08:00", "running", 1800, None),
     )
-    assert metrics.run_limit_km(runs, TODAY) == limit
+    assert TrainingHistory(runs, TODAY).run_limit_km() == limit

@@ -34,7 +34,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 - Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, Streamlit and Altair in `dashboard/`. If the rule blocks you, move the code. Don't add an exemption.
 - `storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
-- `metrics.py` holds every calculation on stored data, as plain functions that take data and today's date. `dashboard/` only displays results.
+- `metrics/` holds every calculation on stored data. Each class gets its data through the constructor and has one job: `TrainingHistory` covers all training, `WeekProgress` one week against its plan, and `RecoveryHistory` daily health. `dashboard/` only displays results.
 - In `dashboard/`, `main.py` is the frame around every page: navigation, title and sync status. A file in `views/` loads one page's data, through `data.py` or `config.py`, and puts sections in order. `sections/` has one file for each part of a page, `charts/` one for each chart, and `theme.py` the colors. A new part of a page is a new file.
 - Store Garmin's raw record beside the columns taken from it, so a new column can be filled without fetching again.
 - Before writing custom parsing, validation or retry code, look for a library that does it, and say in the PR what you found.

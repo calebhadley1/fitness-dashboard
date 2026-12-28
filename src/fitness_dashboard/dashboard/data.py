@@ -1,19 +1,20 @@
 """Loads what the pages show from the database."""
 
-import pandas as pd
+from datetime import date
 
-from fitness_dashboard import config, metrics
+from fitness_dashboard import config
+from fitness_dashboard.metrics import RecoveryHistory, TrainingHistory
 from fitness_dashboard.storage import LastSync, Storage
 
 
-def activities() -> pd.DataFrame:
+def training(today: date) -> TrainingHistory:
     with Storage(config.DB_PATH) as storage:
-        return metrics.count_races_once(storage.activities())
+        return TrainingHistory(storage.activities(), today)
 
 
-def daily() -> pd.DataFrame:
+def recovery(today: date) -> RecoveryHistory:
     with Storage(config.DB_PATH) as storage:
-        return metrics.with_sleep_hours(storage.daily())
+        return RecoveryHistory(storage.daily(), today)
 
 
 def last_sync() -> LastSync | None:

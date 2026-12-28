@@ -4,7 +4,7 @@ from datetime import date
 
 import streamlit as st
 
-from fitness_dashboard import config, metrics
+from fitness_dashboard import config
 from fitness_dashboard.dashboard import data
 from fitness_dashboard.dashboard.sections.coming_up import show_coming_up
 from fitness_dashboard.dashboard.sections.sessions import show_sessions, show_today
@@ -29,20 +29,19 @@ def main() -> None:
         st.error(str(e))  # The plan works without them.
         races = Races()
     race_days = {race.day for race in races.race}
-    activities, synced = data.activities(), data.last_sync()
+    training, synced = data.training(today), data.last_sync()
     synced_on = synced.finished_at.date() if synced else date.min
 
     current = plan.weeks[plan.position(today)]
     if current.start <= today <= current.end and (planned := plan.sessions(current)):
-        result = metrics.session_results(activities, current, planned, race_days)
-        limit = metrics.run_limit_km(activities, today)
-        show_today(result, races.on(today), today, synced_on, limit)
+        result = training.week(current).sessions(planned, race_days)
+        show_today(result, races.on(today), today, synced_on, training.run_limit_km())
 
     chosen = pick_week(plan, today)
     week = plan.weeks[chosen]
-    show_week(activities, week, today)
+    show_week(training, week, today)
     if planned := plan.sessions(week):
-        result = metrics.session_results(activities, week, planned, race_days)
+        result = training.week(week).sessions(planned, race_days)
         show_sessions(result, today, synced_on)
     show_coming_up(plan.weeks[chosen + 1 : chosen + 4])
     if plan.rules:
