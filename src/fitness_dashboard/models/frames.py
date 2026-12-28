@@ -17,6 +17,7 @@ __all__ = [
     "Daily",
     "Frame",
     "PartHours",
+    "RaceParts",
     "Recovery",
     "RollingLoad",
     "SeasonWeeks",
@@ -129,3 +130,14 @@ class SeasonWeeks(_Table):
     done: Series[float] = pa.Field(nullable=True)  # Empty if the week is ahead or not synced.
     status: Series[str]  # Shown on the page.
     current: Series[bool]  # Today is in this week.
+
+
+class RaceParts(_Table):
+    """A row for each sport of a race. The longest session is empty if there was none lately."""
+
+    sport: Series[str]
+    race_km: Series[float]
+    longest_km: Series[float] = pa.Field(nullable=True)
+    duration_s: Series[float] = pa.Field(nullable=True)  # Of the longest session.
+    day: Series[LocalTime] = pa.Field(nullable=True)  # Of the longest session.
+    last_day: Series[LocalTime] = pa.Field(nullable=True)  # Empty if the sport was never done.

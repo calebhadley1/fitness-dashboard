@@ -86,17 +86,30 @@ def test_the_chosen_range_survives_a_visit_to_another_page(storage):
     assert page.segmented_control[0].value == "6 months"
 
 
-def test_goals_shows_each_race_with_the_training_in_its_sports(storage):
+def test_goals_compares_each_race_with_the_recent_training(storage):
     today = date.today()
     storage.save_activities(
         [
-            Activity(id=1, started_at=NOW - timedelta(2), type="running", duration_s=7200),
-            Activity(id=2, started_at=NOW - timedelta(40), type="road_biking", duration_s=3600),
+            Activity(
+                id=1,
+                started_at=NOW - timedelta(2),
+                type="running",
+                duration_s=3630,
+                distance_m=9500,
+            ),
+            Activity(
+                id=2,
+                started_at=NOW - timedelta(80),
+                type="road_biking",
+                duration_s=3600,
+                distance_m=25000,
+            ),
         ]
     )
     storage.record_sync(datetime.now(), ["Made-up problem."])
     (config.DB_PATH.parent / "races.toml").write_text(
         f'[[race]]\nname="Tri"\nkind="triathlon"\ndate={today + timedelta(15)}\n'
+        f"distances_km={{Bike=36}}\n"
         f'[[race]]\nname="Other race"\ndate={today + timedelta(73)}\nestimated=true\n'
     )
     page = open_page()
@@ -105,15 +118,34 @@ def test_goals_shows_each_race_with_the_training_in_its_sports(storage):
     assert page.warning[0].value == "Made-up problem."
     assert [race.value for race in page.metric] == ["2 wk 1 d", "About 10 wk"]
     assert any("estimated date" in c.value for c in page.caption)
-    (training,) = page.dataframe
-    assert training.value[
-        ["Sport", "Weekly average, 4 weeks", "Last session"]
-    ].to_numpy().tolist() == [
-        ["Run", "0.5 h", "2 days ago"],
-        ["Bike", "0.0 h", "40 days ago"],
-        ["Swim", "0.0 h", "Never recorded"],
+    (parts,) = page.dataframe
+    run, ride = NOW - timedelta(2), NOW - timedelta(80)
+    assert parts.value.astype(object).where(parts.value.notna(), None).to_numpy().tolist() == [
+        ["Swim", "1.5 km", "Never recorded", None, ""],
+        ["Bike", "36 km", f"None. Last on {ride:%b} {ride.day}, {ride.year}", None, ""],
+        ["Run", "10 km", f"9.5 km, {run:%b} {run.day}", 95, "6:22 /km"],
     ]
+    assert any("Runs straight after a ride, last 8 weeks: 0" in c.value for c in page.caption)
     assert any("`kind`" in c.value for c in page.caption)
+
+
+def test_goals_shows_the_classes_for_hyrox(storage):
+    storage.save_activities(
+        [
+            Activity(id=1, started_at=NOW - timedelta(3), type="hiit", duration_s=3000),
+            Activity(id=2, started_at=NOW - timedelta(3), type="running", duration_s=1500),
+        ]
+    )
+    storage.record_sync(datetime.now(), [])
+    (config.DB_PATH.parent / "races.toml").write_text(
+        f'[[race]]\nname="H"\nkind="hyrox"\ndate={date.today() + timedelta(15)}\n'
+    )
+    page = open_page()
+    assert not page.exception
+    row = page.dataframe[0].value.iloc[0]
+    assert row["Race"] == "8 × 1 km"
+    assert row["Longest"] == "No distance recorded"
+    assert any("Classes, last 8 weeks: 1," in c.value for c in page.caption)
 
 
 @pytest.mark.parametrize("text", ["", "[[race]\n"])

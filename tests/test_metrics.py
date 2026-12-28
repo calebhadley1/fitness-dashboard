@@ -3,7 +3,13 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from fitness_dashboard.metrics import RecoveryHistory, SeasonProgress, TrainingHistory, WeekProgress
+from fitness_dashboard.metrics import (
+    RacePreparation,
+    RecoveryHistory,
+    SeasonProgress,
+    TrainingHistory,
+    WeekProgress,
+)
 from fitness_dashboard.models.frames import Daily, Frame
 from fitness_dashboard.models.plan import Plan, PlannedWeek
 from fitness_dashboard.models.sessions import Part
@@ -242,3 +248,36 @@ def test_season_does_not_take_an_old_sync_for_missed_training(synced_on, status,
     weeks = season(TODAY, synced_on).iloc[:2]
     assert weeks["status"].to_list() == status
     assert weeks["done"].isna().to_list() == empty
+
+
+def test_race_parts_use_the_longest_session_of_the_last_eight_weeks():
+    # The first of the 56 days is January 19.
+    sessions = frame(
+        ("2030-01-18 08:00", "Run", 6000, 0),
+        ("2030-01-19 08:00", "Run", 3000, 0),
+        ("2030-03-01 08:00", "Run", 1500, 0),
+        ("2030-03-16 08:00", "Run", 9000, 0),  # Tomorrow, from a wrong clock
+        ("2030-01-01 08:00", "Bike", 3600, 0),
+        ("2030-03-02 08:00", "Swim", 1200, 0),
+    ).assign(type="made_up", distance_m=[20000, 9000, 5000, 30000, 25000, None])
+    parts = RacePreparation(sessions, TODAY).parts({"Run": 10, "Bike": 40, "Swim": 1.5})
+    run, bike, swim = parts.to_dict("records")
+    assert (run["longest_km"], run["duration_s"]) == (9, 3000)
+    assert run["day"] == pd.Timestamp("2030-01-19 08:00")
+    assert run["last_day"] == pd.Timestamp("2030-03-01 08:00")
+    assert pd.isna(bike["longest_km"])
+    assert bike["last_day"] == pd.Timestamp("2030-01-01 08:00")
+    assert pd.isna(swim["longest_km"])
+    assert swim["last_day"] == pd.Timestamp("2030-03-02 08:00")
+
+
+def test_a_run_counts_as_off_the_bike_when_it_starts_straight_after_a_ride():
+    sessions = frame(
+        ("2030-03-01 08:00", "Bike", 3600, 0),
+        ("2030-03-01 09:20", "Run", 900, 0),
+        ("2030-03-02 08:00", "Bike", 3600, 0),
+        ("2030-03-02 10:00", "Run", 900, 0),  # An hour later
+        ("2030-03-03 08:00", "Run", 900, 0),
+        ("2030-03-03 08:20", "Bike", 3600, 0),  # The ride came second
+    ).assign(type="made_up")
+    assert RacePreparation(sessions, TODAY).runs_off_the_bike() == 1

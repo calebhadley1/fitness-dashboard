@@ -32,7 +32,7 @@ flowchart LR
 | Page | What it answers |
 |---|---|
 | **This week** | What do I do today? What is done, missed or still to do this week? |
-| **Goals** | Am I keeping up with the season plan? How far away is each race, and how much have I trained for its sports lately? |
+| **Goals** | Am I keeping up with the season plan? How far away is each race, and how close is my recent training to its distances? |
 | **Metrics** | How are my sports balanced, and how are load and recovery developing? |
 
 The AI works on the research, the plan and [the weekly review](.claude/skills/weekly-review/SKILL.md), outside the app. The app itself makes no AI calls: its numbers come from tested code.

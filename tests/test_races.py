@@ -25,6 +25,8 @@ def test_upcoming_races_are_sorted_and_leave_out_past_ones(tmp_path):
         '[[race]]\nname="A"\ndate=2030-05-01T08:00:00\n',
         '[[race]]\nname="A"\n',
         '[[race]]\nname="A"\ndate=2030-05-01\nkind="marathon"\n',
+        '[[race]]\nname="A"\ndate=2030-05-01\ndistances_km={Bike=0}\n',
+        '[[race]]\nname="A"\ndate=2030-05-01\ndistances_km={Cycling=35}\n',
         'race = "A"\n',
         "[[race]\n",
     ],
@@ -42,3 +44,10 @@ def test_an_estimated_date_gives_a_rough_countdown():
     estimated = Race.model_validate({**race, "estimated": True})
     assert estimated.countdown(TODAY) == "About 2 wk"
     assert estimated.notes == "May 16, 2030 · estimated date · target 1:50:00"
+
+
+def test_a_course_can_differ_from_the_usual_distance():
+    race = {"name": "A", "date": TODAY, "kind": "triathlon"}
+    assert Race.model_validate(race).distances == {"Swim": 1.5, "Bike": 40, "Run": 10}
+    shorter = Race.model_validate({**race, "distances_km": {"Bike": 35}})
+    assert shorter.distances == {"Swim": 1.5, "Bike": 35, "Run": 10}
