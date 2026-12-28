@@ -49,6 +49,9 @@ class Races(BaseModel):
 
     race: list[Race] = []
 
+    def on(self, day: date) -> list[Race]:
+        return [race for race in self.race if race.day == day]
+
     def upcoming(self, today: date) -> list[Race]:
         """Races from today on, soonest first."""
         return sorted((r for r in self.race if r.day >= today), key=lambda r: r.day)

@@ -8,6 +8,7 @@ What the training plan is based on. Each note says what we concluded, how sure w
 | [triathlon.md](triathlon.md) | Olympic distance, and open-water safety |
 | [hyrox.md](hyrox.md) | What the race asks for |
 | [half-marathon.md](half-marathon.md) | Volume and long runs |
+| [sessions.md](sessions.md) | What to do in a session |
 
 ## Evidence labels
 

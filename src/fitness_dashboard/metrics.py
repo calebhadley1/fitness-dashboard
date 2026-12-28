@@ -4,7 +4,15 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from fitness_dashboard.models.plan import PARTS, PlannedWeek
+from fitness_dashboard.models.plan import PlannedWeek
+from fitness_dashboard.models.sessions import (
+    PARTS,
+    Part,
+    PlannedSession,
+    SessionResult,
+    Training,
+    WeekResult,
+)
 from fitness_dashboard.sports import CLASS_TYPES, SPORTS
 
 
@@ -87,6 +95,39 @@ def unplanned_hours(activities: pd.DataFrame, week: PlannedWeek) -> pd.Series:
     mine = _during(activities, week)
     other = mine[~_part(mine).isin(PARTS)]
     return (other["duration_s"].fillna(0) / 3600).groupby(other["type"]).sum()
+
+
+def session_results(
+    activities: pd.DataFrame, week: PlannedWeek, planned: list[PlannedSession]
+) -> WeekResult:
+    """What was done for each session: on its own day, or else on the nearest day that week."""
+    left = _training_per_day(_during(activities, week))
+    done: dict[PlannedSession, Training] = {}
+    for session in planned:
+        for training in left:
+            if (training.part, training.day) == (session.part, session.day):
+                done[session] = training
+                left.remove(training)
+                break
+    for session in planned:
+        same_part = [training for training in left if training.part == session.part]
+        if session not in done and same_part:
+            done[session] = min(same_part, key=lambda t: (abs((t.day - session.day).days), t.day))
+            left.remove(done[session])
+    return WeekResult([SessionResult(s, done.get(s)) for s in planned], left)
+
+
+def _training_per_day(activities: pd.DataFrame) -> list[Training]:
+    """Together per day, so a warm-up recorded on its own is not taken for the session."""
+    timed = activities.dropna(subset="duration_s")
+    minutes: dict[tuple[Part, date], float] = {}
+    for part, start, seconds in zip(
+        _part(timed), timed["started_at"], timed["duration_s"], strict=True
+    ):
+        if part in PARTS:
+            key = (part, start.date())
+            minutes[key] = minutes.get(key, 0) + seconds / 60
+    return [Training(part, day, total) for (part, day), total in minutes.items()]
 
 
 def longest_run_km(activities: pd.DataFrame, first: date, last: date) -> float | None:

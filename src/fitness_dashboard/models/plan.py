@@ -1,13 +1,12 @@
-"""The season plan: hours per sport for each week."""
+"""The season plan: hours per sport for each week, and the sessions that fill them."""
 
 from datetime import date, timedelta
 from itertools import pairwise
-from typing import Annotated, Literal, Self, get_args
+from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-type Part = Literal["Swim", "Bike", "Run", "Strength", "Class"]
-PARTS: list[Part] = list(get_args(Part.__value__))
+from fitness_dashboard.models.sessions import Part, PlannedSession, Session, check, size
 
 type Hours = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
@@ -23,6 +22,7 @@ class PlannedWeek(BaseModel):
     group_class: Annotated[Hours, Field(alias="class")]
     longest_run_km: Hours
     note: str = ""
+    sessions: list[Session] = []  # Instead of the phase's, for a race or a test.
 
     @property
     def end(self) -> date:
@@ -48,6 +48,25 @@ class Phase(BaseModel):
 
     name: str
     weeks: Annotated[list[PlannedWeek], Field(min_length=1)]
+    sessions: list[Session] = []  # Repeated every week.
+
+    def sessions_of(self, week: PlannedWeek) -> list[Session]:
+        return week.sessions or self.sessions
+
+    @model_validator(mode="after")
+    def _sessions_fill_the_weeks(self) -> Self:
+        for week in self.weeks:
+            sessions = self.sessions_of(week)
+            if not sessions:
+                continue
+            try:
+                check(sessions)
+            except ValueError as e:
+                raise ValueError(f"week of {week.start}: {e}") from e
+            for part, hours in week.hours.items():
+                if hours and part not in {s.part for s in sessions}:
+                    raise ValueError(f"week of {week.start}: no session for {part}")
+        return self
 
 
 class Plan(BaseModel):
@@ -57,6 +76,15 @@ class Plan(BaseModel):
 
     rules: list[str] = []
     phase: list[Phase] = []
+    # Turns the longest run's distance into time.
+    easy_run_min_per_km: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
+
+    @model_validator(mode="after")
+    def _pace_is_known(self) -> Self:
+        sessions = [s for p in self.phase for w in p.weeks for s in p.sessions_of(w)]
+        if self.easy_run_min_per_km is None and any(s.longest_run for s in sessions):
+            raise ValueError("a session with longest_run needs easy_run_min_per_km")
+        return self
 
     @model_validator(mode="after")
     def _weeks_follow_each_other(self) -> Self:
@@ -78,5 +106,18 @@ class Plan(BaseModel):
         return min(max(weeks_in, 0), len(self.weeks) - 1)
 
     def phase_label(self, week: PlannedWeek) -> str:
-        phase = next(phase for phase in self.phase if week in phase.weeks)
+        phase = self._phase(week)
         return f"{phase.name}, week {phase.weeks.index(week) + 1} of {len(phase.weeks)}"
+
+    def sessions(self, week: PlannedWeek) -> list[PlannedSession]:
+        """The week's sessions with their lengths, or none if the plan only has hours."""
+        return size(
+            self._phase(week).sessions_of(week),
+            week.start,
+            week.hours,
+            week.longest_run_km,
+            self.easy_run_min_per_km or 0,
+        )
+
+    def _phase(self, week: PlannedWeek) -> Phase:
+        return next(phase for phase in self.phase if week in phase.weeks)

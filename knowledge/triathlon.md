@@ -15,7 +15,7 @@ Sources disagree: some find the run matters most, others the swim. We draw no co
 
 ## The run comes after the bike
 
-Running straight after riding feels different. Short runs after a ride ("bricks") are standard practice, but we did not look for trials that measure their benefit. **Weak.**
+Running straight after riding feels different. Short runs after a ride ("bricks") are standard practice. What little research there is, is in [sessions.md](sessions.md).
 
 ## Open-water safety
 

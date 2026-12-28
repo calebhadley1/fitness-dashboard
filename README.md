@@ -29,7 +29,7 @@ through its [Python client](https://github.com/garmin/connect-personal-api-pytho
 1. ~~Prove access~~: done. Activities go back to the start of the account.
 2. ~~Sync~~: done. New data goes into a local SQLite database.
 3. ~~Pages~~: done. Goals has the races and the recent training in their sports. Metrics has balance across sports, load and recovery.
-4. **Plan**: a season plan based on sourced notes in [knowledge/](knowledge/README.md), then a page that compares each week with it.
+4. ~~Plan~~: done. A season plan based on sourced notes in [knowledge/](knowledge/README.md), and a page with the sessions for today and each week, compared with what was done.
 5. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
    This is when FIT files get downloaded.
 6. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.
@@ -43,7 +43,7 @@ You need [uv](https://docs.astral.sh/uv/).
    [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
    and set it as `GARMIN_PERSONAL_API_KEY` there.
 3. Copy `races.example.toml` to `private/races.toml`, also ignored, and set your races.
-4. Copy `plan.example.toml` to `private/plan.toml`, also ignored, and set your weekly hours. This week compares them with what you did.
+4. Copy `plan.example.toml` to `private/plan.toml`, also ignored, and set your weekly hours and sessions. This week compares them with what you did.
 
 ## Use
 
