@@ -3,7 +3,7 @@
 import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fitness_dashboard.models.plan import Plan
@@ -25,25 +25,23 @@ class Settings(BaseSettings):
     """Read from environment variables, then from `.env`."""
 
     model_config = SettingsConfigDict(
-        env_file=ROOT / ".env", env_ignore_empty=True, extra="ignore", hide_input_in_errors=True
+        env_file=ROOT / ".env",
+        env_ignore_empty=True,
+        extra="ignore",
+        str_strip_whitespace=True,
+        hide_input_in_errors=True,
     )
 
     garmin_personal_api_key: SecretStr = Field(
         default=SecretStr(""), min_length=1, validate_default=True
     )
 
-    @field_validator("garmin_personal_api_key", mode="before")
-    @classmethod
-    def _strip(cls, value: object) -> object:
-        return value.strip() if isinstance(value, str) else value
-
 
 def load_settings() -> Settings:
     try:
         return Settings()
     except ValidationError as e:
-        names = ", ".join(str(error["loc"][0]).upper() for error in e.errors())
-        raise ConfigError(f"{names} is not set or not valid. Check {ROOT / '.env'}.") from e
+        raise ConfigError(f"Check {ROOT / '.env'}. {e}") from e
 
 
 def load_races(path: Path = RACES_PATH) -> Races:

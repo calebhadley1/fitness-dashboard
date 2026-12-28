@@ -36,12 +36,12 @@ def test_the_environment_wins_unless_empty(
 def test_an_empty_key_is_a_config_error(tmp_path: Path, key: str) -> None:
     write_env_file(tmp_path, key)
 
-    with pytest.raises(ConfigError, match=NAME):
+    with pytest.raises(ConfigError, match=NAME.lower()):
         load_settings()
 
 
 def test_no_env_file_is_a_config_error() -> None:
-    with pytest.raises(ConfigError, match=NAME):
+    with pytest.raises(ConfigError, match=NAME.lower()):
         load_settings()
 
 
