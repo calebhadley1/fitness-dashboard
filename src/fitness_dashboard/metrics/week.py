@@ -35,8 +35,12 @@ class WeekProgress:
 
     def done_of_plan(self) -> float:
         """Planned hours that were done. Extra time in one sport does not make up for another."""
+        return float(self.counted_hours().sum())
+
+    def counted_hours(self) -> pd.Series:
+        """For each part of the plan, the planned hours that were done."""
         hours = self.hours()
-        return float((hours[PartHours.planned] - hours[PartHours.left]).sum())
+        return hours[PartHours.planned] - hours[PartHours.left]
 
     def unplanned_hours(self) -> pd.Series:
         """Hours of each activity type that the plan has no place for."""

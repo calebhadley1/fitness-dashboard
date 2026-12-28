@@ -3,9 +3,10 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from fitness_dashboard.metrics import RecoveryHistory, TrainingHistory, WeekProgress
+from fitness_dashboard.metrics import RecoveryHistory, SeasonProgress, TrainingHistory, WeekProgress
 from fitness_dashboard.models.frames import Daily, Frame
-from fitness_dashboard.models.plan import PlannedWeek
+from fitness_dashboard.models.plan import Plan, PlannedWeek
+from fitness_dashboard.models.sessions import Part
 from fitness_dashboard.sports import sport_of
 
 TODAY = date(2030, 3, 15)  # a Friday
@@ -195,3 +196,49 @@ def test_run_limit_uses_the_longest_run_of_30_days(day, metres, limit):
         ("2030-03-03 08:00", "running", 1800, None),
     )
     assert TrainingHistory(runs, TODAY).run_limit_km() == limit
+
+
+def season(today: date, synced_on: date, part: Part | None = None) -> pd.DataFrame:
+    week = {"swim": 1, "bike": 0, "run": 1, "strength": 1, "class": 0, "longest_run_km": 5}
+    weeks = [{"start": day, **week} for day in (date(2030, 3, 4), date(2030, 3, 11))]
+    later = [{"start": date(2030, 3, 18), **week, "note": "Made-up note"}]
+    plan = Plan.model_validate(
+        {"phase": [{"name": "Base", "weeks": weeks}, {"name": "Build", "weeks": later}]}
+    )
+    activities = frame(
+        ("2030-03-05 08:00", "Strength", 3 * 3600, 60),  # Two hours more than planned
+        ("2030-03-06 08:00", "Run", 1800, 60),
+        ("2030-03-12 08:00", "Run", 3600, 60),
+    ).assign(type="made_up")
+    return SeasonProgress(TrainingHistory(activities, today), plan, today, synced_on).weeks(part)
+
+
+def test_season_counts_only_planned_hours_and_leaves_the_future_empty():
+    weeks = season(TODAY, TODAY)
+    assert weeks["planned"].to_list() == [3, 3, 3]
+    assert weeks["done"].to_list()[:2] == [1.5, 1]
+    assert pd.isna(weeks["done"].iloc[2])
+    assert weeks["status"].to_list() == ["Over", "This week", "Ahead"]
+    assert weeks["current"].to_list() == [False, True, False]
+    assert weeks["phase"].to_list() == ["Base", "Base", "Build"]
+    assert weeks["note"].to_list() == ["", "", "Made-up note"]
+
+
+def test_season_of_one_part():
+    weeks = season(TODAY, TODAY, "Strength")
+    assert weeks["planned"].to_list() == [1, 1, 1]
+    assert weeks["done"].to_list()[:2] == [1, 0]
+
+
+@pytest.mark.parametrize(
+    ("synced_on", "status", "empty"),
+    [
+        (date(2030, 3, 3), ["Not synced yet", "Not synced yet"], [True, True]),
+        (date(2030, 3, 10), ["Partly synced", "Not synced yet"], [False, True]),
+        (date(2030, 3, 11), ["Over", "This week"], [False, False]),
+    ],
+)
+def test_season_does_not_take_an_old_sync_for_missed_training(synced_on, status, empty):
+    weeks = season(TODAY, synced_on).iloc[:2]
+    assert weeks["status"].to_list() == status
+    assert weeks["done"].isna().to_list() == empty
