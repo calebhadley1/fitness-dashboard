@@ -6,7 +6,7 @@ A personal dashboard that turns my Garmin data into training decisions for three
 - **HYROX**: 8 × 1 km runs, each followed by a workout station
 - **Olympic triathlon**: 1.5 km swim, 40 km bike, 10 km run
 
-Status: the sync and two pages work, Goals and Metrics. The sync is started by hand until the cloud setup runs it daily. Race-specific views come next.
+Status: the sync and three pages work: This week, Goals and Metrics. The sync is started by hand until the cloud setup runs it daily. Race-specific views come next.
 
 ## What it should answer
 
@@ -43,6 +43,7 @@ You need [uv](https://docs.astral.sh/uv/).
    [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
    and set it as `GARMIN_PERSONAL_API_KEY` there.
 3. Copy `races.example.toml` to `private/races.toml`, also ignored, and set your races.
+4. Copy `plan.example.toml` to `private/plan.toml`, also ignored, and set your weekly hours. This week compares them with what you did.
 
 ## Use
 

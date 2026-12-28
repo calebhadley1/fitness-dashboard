@@ -15,12 +15,14 @@ from fitness_dashboard.storage import Storage
 
 NOW = datetime.combine(date.today(), time(8))
 METRICS = "views/metrics.py"
+THIS_WEEK = "views/this_week.py"
 
 
 @pytest.fixture
 def storage(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setattr(config.load_races, "__defaults__", (tmp_path / "races.toml",))
+    monkeypatch.setattr(config.load_plan, "__defaults__", (tmp_path / "plan.toml",))
     with Storage(config.DB_PATH) as storage:
         yield storage
 
@@ -119,6 +121,86 @@ def test_goals_explains_missing_or_broken_races(storage, text):
     page = open_page()
     assert not page.exception
     assert "races.toml" in (page.error or page.info)[0].value
+
+
+def write_plan(first: date, weeks: int) -> None:
+    rows = ",".join(
+        f"{{start={first + timedelta(7 * n)}, swim=1, bike=0, run=1, strength=1, class=1, "
+        f'longest_run_km={6 + n}, note="Note {n}"}}'
+        for n in range(weeks)
+    )
+    (config.DB_PATH.parent / "plan.toml").write_text(
+        f'rules=["Made-up rule."]\n[[phase]]\nname="Base"\nweeks=[{rows}]\n'
+    )
+
+
+def test_this_week_opens_first_and_compares_plan_with_done(storage):
+    monday = date.today() - timedelta(date.today().weekday())
+    storage.save_activities(
+        [
+            Activity(id=1, started_at=NOW, type="running", duration_s=3500, distance_m=5000),
+            Activity(id=2, started_at=NOW, type="hiit", duration_s=1800),
+            Activity(id=3, started_at=NOW, type="pilates", duration_s=3600),
+            Activity(id=4, started_at=NOW, type="strength_training", duration_s=7200),
+        ]
+    )
+    storage.record_sync(datetime.now(), [])
+    write_plan(monday - timedelta(7), 6)
+    page = AppTest.from_file(str(Path(main.__file__)), default_timeout=30).run()
+    assert not page.exception
+    assert page.title[0].value == "This week"
+    assert page.metric[0].value == "2.5 of 4 h"  # The second hour of strength is extra.
+    assert page.metric[2].value == "5.0 km"
+    week, coming = page.dataframe
+    assert week.value[["Sport", "Left"]].to_numpy().tolist() == [
+        ["Swim", "1.00 h"],
+        ["Run", "Done"],
+        ["Strength", "Done"],
+        ["Class", "0.50 h"],
+    ]
+    assert coming.value["Note"].to_list() == ["Note 2", "Note 3", "Note 4"]
+    captions = " ".join(c.value for c in page.caption)
+    assert "Base, week 2 of 6 · Note 1" in captions
+    assert "Limit for your next run: 5.5 km" in captions
+    assert "Not in the plan: pilates 1.0 h" in captions
+    assert "Made-up rule." in page.markdown[0].value
+
+
+def test_this_week_moves_between_weeks(storage):
+    monday = date.today() - timedelta(date.today().weekday())
+    storage.record_sync(datetime.now(), [])
+    write_plan(monday - timedelta(7), 3)
+    page = open_page(THIS_WEEK)
+    previous, current, following = page.button
+    assert current.disabled
+    page = previous.click().run()
+    assert page.metric[1].value == "Week over"
+    assert "Short by" in page.dataframe[0].value
+    assert page.button[0].disabled
+    page = page.button[1].click().run()
+    page = page.button[2].click().run()
+    assert page.metric[1].label == "Starts in"
+    assert page.button[2].disabled
+    assert not page.exception
+
+
+@pytest.mark.parametrize("weeks_away", [3, -10])
+def test_this_week_opens_on_the_nearest_week_outside_the_plan(storage, weeks_away):
+    monday = date.today() - timedelta(date.today().weekday())
+    storage.record_sync(datetime.now(), [])
+    write_plan(monday + timedelta(7 * weeks_away), 2)
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    assert page.metric[1].label == ("Starts in" if weeks_away > 0 else "Days left")
+
+
+@pytest.mark.parametrize("text", ["", "[[phase]\n"])
+def test_this_week_explains_a_missing_or_broken_plan(storage, text):
+    storage.record_sync(datetime.now(), [])
+    (config.DB_PATH.parent / "plan.toml").write_text(text)
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    assert "plan.toml" in (page.error or page.info)[0].value
 
 
 @pytest.mark.parametrize("weeks", RANGES.values())

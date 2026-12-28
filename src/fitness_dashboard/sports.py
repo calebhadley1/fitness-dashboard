@@ -9,6 +9,9 @@ SPORTS: list[Sport] = list(get_args(Sport.__value__))
 _RUN = {"virtual_run", "ultra_run", "obstacle_run"}
 _BIKE = {"virtual_ride", "bmx", "cyclocross", "e_bike_fitness", "e_bike_mountain"}
 
+# Garmin has no type for a HYROX class, and saves it as one of these.
+CLASS_TYPES = {"hiit", "indoor_cardio"}
+
 
 def sport_of(type_key: str) -> Sport:
     if "running" in type_key or type_key in _RUN:

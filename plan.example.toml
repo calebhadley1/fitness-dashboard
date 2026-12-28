@@ -1,0 +1,17 @@
+# Copy to private/plan.toml, which git ignores, and use your own weeks.
+# Hours per sport. Each week starts on a Monday, and no week may be missing.
+
+rules = ["Missed a session? Skip it."]  # optional: shown below the week
+
+[[phase]]
+name = "Base"
+weeks = [
+  { start = 2027-02-01, swim = 1, bike = 1, run = 1, strength = 1, class = 1, longest_run_km = 6 },
+  { start = 2027-02-08, swim = 1, bike = 1.5, run = 1, strength = 1, class = 1, longest_run_km = 6.5, note = "First long ride" },
+]
+
+[[phase]]
+name = "Build"
+weeks = [
+  { start = 2027-02-15, swim = 1.5, bike = 2, run = 1.5, strength = 1, class = 0, longest_run_km = 7 },
+]
