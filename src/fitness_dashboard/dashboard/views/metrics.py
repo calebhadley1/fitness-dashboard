@@ -22,7 +22,7 @@ def main() -> None:
 
     show_balance(metrics.balance(activities, today))
 
-    weeks = RANGES[st.segmented_control("Show", list(RANGES), default="3 months", required=True)]
+    weeks = RANGES[_chosen_range()]
     hours = metrics.weekly_hours(activities, today, weeks)
     load = metrics.rolling_load(activities, today, weeks * 7)
     shown = metrics.recent_days(daily, today, weeks * 7)
@@ -30,6 +30,15 @@ def main() -> None:
     show_training(hours, load, theme)
     show_recovery(daily, shown, today, theme)
     show_numbers(hours, load, shown)
+
+
+def _chosen_range() -> str:
+    # Streamlit forgets a control when its page is left, so the choice is also kept apart from it.
+    state = st.session_state
+    if "range_control" not in state:
+        state["range_control"] = state.get("range", "3 months")
+    state["range"] = st.segmented_control("Show", list(RANGES), required=True, key="range_control")
+    return state["range"]
 
 
 if __name__ == "__main__":

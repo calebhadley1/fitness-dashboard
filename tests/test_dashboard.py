@@ -69,6 +69,19 @@ def test_page_renders_made_up_data_in_every_range(storage):
         assert not page.exception
 
 
+def test_the_chosen_range_survives_a_visit_to_another_page(storage):
+    storage.record_sync(datetime.now(), [])
+    page = open_page(METRICS)
+    assert page.segmented_control[0].value == "3 months"
+    page.segmented_control[0].set_value("1 year").run()
+    page.switch_page("views/goals.py").run()
+    page.switch_page(METRICS).run()
+    assert not page.exception
+    assert page.segmented_control[0].value == "1 year"
+    page.segmented_control[0].set_value("6 months").run()
+    assert page.segmented_control[0].value == "6 months"
+
+
 def test_goals_shows_each_race_with_the_training_in_its_sports(storage):
     today = date.today()
     storage.save_activities(

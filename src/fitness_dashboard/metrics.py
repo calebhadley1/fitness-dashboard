@@ -53,6 +53,8 @@ def rolling_load(activities: pd.DataFrame, today: date, days: int) -> pd.DataFra
 def balance(activities: pd.DataFrame, today: date) -> pd.DataFrame:
     """For each sport: recent hours, and how long since the last session."""
     now = pd.Timestamp(today)
+    # A watch with a wrong clock can date an activity in the future.
+    activities = activities[activities["started_at"].dt.normalize() <= now]
     days_ago = (now - activities["started_at"].dt.normalize()).dt.days
     rows = []
     for sport in SPORTS:

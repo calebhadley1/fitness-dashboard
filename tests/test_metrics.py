@@ -94,3 +94,10 @@ def test_recent_days_shows_a_missing_day_as_a_gap():
     assert recent["day"].dt.day.tolist() == [12, 13, 14]
     assert recent["hrv"].isna().tolist() == [False, True, False]
     assert metrics.recent_days(daily, TODAY, 1).empty
+
+
+def test_balance_leaves_out_activities_dated_in_the_future():
+    # A watch with a wrong clock can date one there.
+    activities = frame(("2030-03-13 06:00", "Run", 3600, 80), ("2030-03-18 06:00", "Run", 7200, 80))
+    run = metrics.balance(activities, TODAY).set_index("sport").loc["Run"]
+    assert (run["last_7"], run["days_since"]) == (1, 2)
