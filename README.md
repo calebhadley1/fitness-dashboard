@@ -109,6 +109,6 @@ Good to know:
 
 ## What's next
 
-- Views for each race: half marathon pace, HYROX runs and stations, triathlon splits
+- Times for the HYROX stations, which the synced data doesn't have
 - Sending planned workouts to the watch
 - A daily sync in the cloud

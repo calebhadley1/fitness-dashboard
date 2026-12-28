@@ -301,3 +301,20 @@ def test_long_runs_are_empty_for_weeks_that_are_not_synced():
     weeks = season_progress(TODAY, date(2030, 3, 10)).long_runs(date(2030, 3, 31))
     assert weeks["done_km"].isna().to_list() == [False, True, True]
     assert weeks["status"].to_list() == ["Partly synced", "Not synced yet", "Ahead"]
+
+
+def test_the_fastest_run_is_from_the_last_eight_weeks():
+    sessions = frame(
+        ("2030-01-18 08:00", "Run", 3000, 0),  # A day too old
+        ("2030-03-01 08:00", "Run", 3000, 0),
+        ("2030-03-08 08:00", "Run", 3000, 0),
+        ("2030-03-09 08:00", "Run", 3000, 0),
+        ("2030-03-10 08:00", "Bike", 3000, 0),
+    ).assign(
+        type="made_up",
+        fastest_1km_s=[200.0, 300.0, 280.0, None, 90.0],
+        fastest_10km_s=[2500.0, None, None, None, None],
+    )
+    preparation = RacePreparation(sessions, TODAY)
+    assert preparation.fastest_run(1) == (280, date(2030, 3, 8))
+    assert preparation.fastest_run(10) is None
