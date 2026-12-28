@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import altair as alt
 import pandas as pd
 
-from fitness_dashboard.dashboard.charts.common import AnyChart
+from fitness_dashboard.dashboard.charts.common import AnyChart, week_edges
 from fitness_dashboard.dashboard.theme import Theme
 from fitness_dashboard.models.frames import Frame, SeasonWeeks
 from fitness_dashboard.models.races import Race
@@ -45,7 +45,7 @@ def _bars(weeks: Frame[SeasonWeeks], theme: Theme) -> alt.Chart:
         ]
     )
     data = data[data["hours"] > 0]
-    left, right = _edges(data[SeasonWeeks.week])
+    left, right = week_edges(data[SeasonWeeks.week])
     return (
         alt.Chart(data.assign(left=left, right=right))
         .mark_rect()
@@ -61,7 +61,7 @@ def _bars(weeks: Frame[SeasonWeeks], theme: Theme) -> alt.Chart:
 
 def _pointer(weeks: Frame[SeasonWeeks], highest: float) -> alt.Chart:
     """Shows a week's values. As high as the chart, so a week without hours has them too."""
-    left, right = _edges(weeks[SeasonWeeks.week])
+    left, right = week_edges(weeks[SeasonWeeks.week])
     done = [
         status if pd.isna(hours) else f"{hours:.2f} ({status.lower()})"
         for hours, status in zip(weeks[SeasonWeeks.done], weeks[SeasonWeeks.status], strict=True)
@@ -129,8 +129,3 @@ def _phases(weeks: Frame[SeasonWeeks], theme: Theme) -> alt.Chart:
         .mark_text(color=theme.muted, align="left", baseline="top", dy=26)
         .encode(x="week:T", y="hours:Q", text="phase:N")
     )
-
-
-def _edges(weeks: pd.Series) -> tuple[pd.Series, pd.Series]:
-    """Most of each week, so that its bar cannot touch the next one."""
-    return weeks + pd.Timedelta(hours=8), weeks + pd.Timedelta(days=6, hours=16)

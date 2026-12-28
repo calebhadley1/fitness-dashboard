@@ -204,7 +204,7 @@ def test_run_limit_uses_the_longest_run_of_30_days(day, metres, limit):
     assert TrainingHistory(runs, TODAY).run_limit_km() == limit
 
 
-def season(today: date, synced_on: date, part: Part | None = None) -> pd.DataFrame:
+def season_progress(today: date, synced_on: date) -> SeasonProgress:
     week = {"swim": 1, "bike": 0, "run": 1, "strength": 1, "class": 0, "longest_run_km": 5}
     weeks = [{"start": day, **week} for day in (date(2030, 3, 4), date(2030, 3, 11))]
     later = [{"start": date(2030, 3, 18), **week, "note": "Made-up note"}]
@@ -215,8 +215,12 @@ def season(today: date, synced_on: date, part: Part | None = None) -> pd.DataFra
         ("2030-03-05 08:00", "Strength", 3 * 3600, 60),  # Two hours more than planned
         ("2030-03-06 08:00", "Run", 1800, 60),
         ("2030-03-12 08:00", "Run", 3600, 60),
-    ).assign(type="made_up")
-    return SeasonProgress(TrainingHistory(activities, today), plan, today, synced_on).weeks(part)
+    ).assign(type="made_up", distance_m=[None, 4000, 8000])
+    return SeasonProgress(TrainingHistory(activities, today), plan, today, synced_on)
+
+
+def season(today: date, synced_on: date, part: Part | None = None) -> pd.DataFrame:
+    return season_progress(today, synced_on).weeks(part)
 
 
 def test_season_counts_only_planned_hours_and_leaves_the_future_empty():
@@ -281,3 +285,19 @@ def test_a_run_counts_as_off_the_bike_when_it_starts_straight_after_a_ride():
         ("2030-03-03 08:20", "Bike", 3600, 0),  # The ride came second
     ).assign(type="made_up")
     assert RacePreparation(sessions, TODAY).runs_off_the_bike() == 1
+
+
+def test_long_runs_stop_at_the_week_of_the_race():
+    progress = season_progress(TODAY, TODAY)
+    weeks = progress.long_runs(date(2030, 3, 18))  # The first day of the last week
+    assert weeks["planned_km"].to_list() == [5, 5, 5]
+    assert weeks["done_km"].to_list()[:2] == [4, 8]  # A longer run than planned counts in full.
+    assert pd.isna(weeks["done_km"].iloc[2])
+    assert len(progress.long_runs(date(2030, 3, 17))) == 2
+    assert progress.long_runs(date(2030, 3, 3)).empty
+
+
+def test_long_runs_are_empty_for_weeks_that_are_not_synced():
+    weeks = season_progress(TODAY, date(2030, 3, 10)).long_runs(date(2030, 3, 31))
+    assert weeks["done_km"].isna().to_list() == [False, True, True]
+    assert weeks["status"].to_list() == ["Partly synced", "Not synced yet", "Ahead"]

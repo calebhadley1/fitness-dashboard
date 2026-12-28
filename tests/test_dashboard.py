@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 from fitness_dashboard import config
 from fitness_dashboard.dashboard import main
 from fitness_dashboard.dashboard.charts.hours import hours_chart
+from fitness_dashboard.dashboard.charts.long_run import long_run_chart
 from fitness_dashboard.dashboard.charts.season import season_chart
 from fitness_dashboard.dashboard.theme import LIGHT
 from fitness_dashboard.dashboard.views.metrics import RANGES
@@ -189,6 +190,22 @@ def test_goals_shows_the_season_for_each_part(storage):
     assert page.dataframe[0].value["Done"].to_list() == ["0.00 h", "", ""]
 
 
+@pytest.mark.parametrize("plan_starts_in_weeks", [0, 30])  # The race is two weeks away.
+def test_goals_shows_the_long_runs_before_a_half_marathon(storage, plan_starts_in_weeks):
+    monday = date.today() - timedelta(date.today().weekday())
+    storage.record_sync(datetime.now(), [])
+    write_plan(monday + timedelta(7 * plan_starts_in_weeks), 3)
+    race_day = monday + timedelta(16)
+    (config.DB_PATH.parent / "races.toml").write_text(
+        f'[[race]]\nname="Half"\nkind="half marathon"\ndate={race_day}\n'
+    )
+    page = open_page()
+    assert not page.exception
+    second = monday + timedelta(7)
+    expected = f"before the race week is 7 km, in the week of {second:%b} {second.day}."
+    assert any(expected in c.value for c in page.caption) == (plan_starts_in_weeks == 0)
+
+
 def test_goals_says_when_the_season_is_not_synced(storage):
     monday = date.today() - timedelta(date.today().weekday())
     storage.record_sync(datetime.now() - timedelta(20), [])
@@ -232,6 +249,19 @@ def test_the_season_chart_marks_only_races_inside_the_plan():
     drawn = str(season_chart(weeks, races, LIGHT).to_dict())
     assert "Last day, estimated date" in drawn
     assert "Day after" not in drawn
+
+
+def test_the_long_run_chart_says_what_was_run():
+    weeks = pd.DataFrame(
+        {
+            "week": pd.date_range("2030-03-04", periods=4, freq="7D"),
+            "planned_km": 8.0,
+            "done_km": [21.2, None, 5.0, None],
+            "status": ["Over", "Over", "This week", "Ahead"],
+        }
+    )
+    pointer = long_run_chart(weeks, 21.1, LIGHT).layer[-1]
+    assert pointer.data["result"].to_list() == ["21.2", "None", "5.0 (this week)", "Ahead"]
 
 
 def test_this_week_opens_first_and_compares_plan_with_done(storage):

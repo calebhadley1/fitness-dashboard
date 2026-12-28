@@ -27,13 +27,14 @@ def main() -> None:
         st.error(str(e))  # The races work without it.
         plan = Plan()
     training, synced = data.training(today), data.last_sync()
+    theme, season = themes.current(), None
     if plan.weeks:
         synced_on = synced.finished_at.date() if synced else date.min
         season = SeasonProgress(training, plan, today, synced_on)
-        show_season(season, (races or Races()).race, synced_on, themes.current())
+        show_season(season, (races or Races()).race, synced_on, theme)
     if races is not None:
         st.subheader("Races")
-        show_races(races.upcoming(today), data.race_preparation(today), today)
+        show_races(races.upcoming(today), data.race_preparation(today), season, today, theme)
 
 
 if __name__ == "__main__":

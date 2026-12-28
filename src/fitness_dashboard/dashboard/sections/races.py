@@ -5,12 +5,23 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from fitness_dashboard.metrics import RacePreparation
+from fitness_dashboard.dashboard.charts.common import show
+from fitness_dashboard.dashboard.charts.long_run import long_run_chart
+from fitness_dashboard.dashboard.theme import Theme
+from fitness_dashboard.metrics import RacePreparation, SeasonProgress
 from fitness_dashboard.metrics.race import WEEKS
+from fitness_dashboard.models.frames import LongRuns
 from fitness_dashboard.models.races import Race
 
 
-def show_races(races: list[Race], preparation: RacePreparation, today: date) -> None:
+def show_races(
+    races: list[Race],
+    preparation: RacePreparation,
+    season: SeasonProgress | None,
+    today: date,
+    theme: Theme,
+) -> None:
+    """`season` is None without a plan."""
     if not races:
         st.info("Copy `races.example.toml` to `private/races.toml` to see your races here.")
         return
@@ -23,6 +34,8 @@ def show_races(races: list[Race], preparation: RacePreparation, today: date) -> 
                 st.caption(race.notes)
             with training:
                 _training(race, preparation)
+            if season and race.kind == "half marathon":
+                _long_runs(race, season, theme)
 
 
 def _training(race: Race, preparation: RacePreparation) -> None:
@@ -38,6 +51,21 @@ def _training(race: Race, preparation: RacePreparation) -> None:
         st.caption(
             f"Classes, last {WEEKS} weeks: {preparation.classes()}, counting every activity "
             "saved as HIIT or indoor cardio. There is no data on the stations."
+        )
+
+
+def _long_runs(race: Race, season: SeasonProgress, theme: Theme) -> None:
+    weeks = season.long_runs(race.day)
+    if weeks.empty:
+        return
+    show(long_run_chart(weeks, race.distances["Run"], theme), theme, 220)
+    before = weeks[weeks[LongRuns.week] + pd.Timedelta(days=6) < pd.Timestamp(race.day)]
+    if len(before):
+        longest = before.loc[before[LongRuns.planned_km].idxmax()]
+        week = longest["week"]
+        st.caption(
+            f"The longest run planned before the race week is {longest['planned_km']:g} km, "
+            f"in the week of {week:%b} {week.day}."
         )
 
 

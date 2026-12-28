@@ -5,9 +5,11 @@ from datetime import date
 import pandas as pd
 
 from fitness_dashboard.metrics.training import TrainingHistory
-from fitness_dashboard.models.frames import Frame, SeasonWeeks
+from fitness_dashboard.models.frames import Frame, LongRuns, SeasonWeeks
 from fitness_dashboard.models.plan import Plan, PlannedWeek
 from fitness_dashboard.models.sessions import Part
+
+NO_DATA = ("Ahead", "Not synced yet")  # The statuses of weeks that cannot have training yet.
 
 
 class SeasonProgress:
@@ -31,14 +33,32 @@ class SeasonProgress:
                         SeasonWeeks.phase: phase.name,
                         SeasonWeeks.note: week.note,
                         SeasonWeeks.planned: week.hours[part] if part else week.total,
-                        SeasonWeeks.done: None
-                        if status in ("Ahead", "Not synced yet")
-                        else self._done(week, part),
+                        SeasonWeeks.done: None if status in NO_DATA else self._done(week, part),
                         SeasonWeeks.status: status,
                         SeasonWeeks.current: week.start <= self._today <= week.end,
                     }
                 )
         return SeasonWeeks.validate(pd.DataFrame(rows))
+
+    def long_runs(self, race_day: date) -> Frame[LongRuns]:
+        """The planned and the done longest run of each week, up to the week of a race."""
+        rows = []
+        for week in self._plan.weeks:
+            if week.start > race_day:
+                break
+            status = self._status(week)
+            rows.append(
+                {
+                    LongRuns.week: week.start,
+                    LongRuns.planned_km: week.longest_run_km,
+                    LongRuns.done_km: None
+                    if status in NO_DATA
+                    else self._training.longest_run_km(week.start, week.end),
+                    LongRuns.status: status,
+                }
+            )
+        columns = list(LongRuns.to_schema().columns)
+        return LongRuns.validate(pd.DataFrame(rows, columns=columns))
 
     def _done(self, week: PlannedWeek, part: Part | None) -> float:
         progress = self._training.week(week)

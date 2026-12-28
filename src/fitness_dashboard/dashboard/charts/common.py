@@ -1,6 +1,7 @@
 """What the charts share: their look, and the values shown at the pointer."""
 
 import altair as alt
+import pandas as pd
 import streamlit as st
 
 from fitness_dashboard.dashboard.theme import Theme
@@ -45,3 +46,8 @@ def hover(
         )
         .add_params(near)
     )
+
+
+def week_edges(weeks: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Most of each week, so that its bar cannot touch the next one."""
+    return weeks + pd.Timedelta(hours=8), weeks + pd.Timedelta(days=6, hours=16)
