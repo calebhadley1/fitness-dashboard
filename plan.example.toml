@@ -1,6 +1,8 @@
 # Copy to private/plan.toml, which git ignores, and use your own weeks.
 # Hours per sport. Each week starts on a Monday, and no week may be missing.
 
+easy_run_min_per_km = 6.5  # needed if a session has longest_run
+
 rules = ["Missed a session? Skip it."]  # optional: shown below the week
 
 [[phase]]
@@ -9,9 +11,26 @@ weeks = [
   { start = 2027-02-01, swim = 1, bike = 1, run = 1, strength = 1, class = 1, longest_run_km = 6 },
   { start = 2027-02-08, swim = 1, bike = 1.5, run = 1, strength = 1, class = 1, longest_run_km = 6.5, note = "First long ride" },
 ]
+# Optional: the sessions of a normal week. The app sizes them from the hours above.
+# - share: how much of the sport's hours goes to this session. The shares of a sport add up to 1.
+# - at_least: leave the session out of a week that has fewer minutes for it.
+# - longest_run: sized by longest_run_km instead. The other runs share what is left.
+sessions = [
+  { day = "Mon", name = "Strength", part = "Strength", steps = "Main lifts, then core" },
+  { day = "Tue", name = "Long run", part = "Run", longest_run = true, steps = "Easy, you can talk" },
+  { day = "Wed", name = "Bike intervals", part = "Bike", share = 0.4, at_least = 30, steps = "3 × 6 min hard, 3 min easy between" },
+  { day = "Thu", name = "Swim", part = "Swim" },
+  { day = "Sat", name = "Class", part = "Class" },
+  { day = "Sun", name = "Long ride", part = "Bike", share = 0.6 },
+  { day = "Sun", name = "Run off the bike", part = "Run", at_least = 15 },
+]
 
 [[phase]]
-name = "Build"
+name = "Race"
 weeks = [
-  { start = 2027-02-15, swim = 1.5, bike = 2, run = 1.5, strength = 1, class = 0, longest_run_km = 7 },
+  # Optional: a week with its own sessions, instead of its phase's.
+  { start = 2027-02-15, swim = 0.5, bike = 0, run = 0.5, strength = 0, class = 0, longest_run_km = 4, note = "Race on Sunday", sessions = [
+    { day = "Tue", name = "Easy run", part = "Run", longest_run = true },
+    { day = "Thu", name = "Easy swim", part = "Swim" },
+  ] },
 ]

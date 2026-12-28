@@ -17,7 +17,7 @@ def test_the_example_is_valid():
     assert [plan.phase_label(week) for week in plan.weeks] == [
         "Base, week 1 of 2",
         "Base, week 2 of 2",
-        "Build, week 1 of 1",
+        "Race, week 1 of 1",
     ]
 
 

@@ -4,11 +4,13 @@ from datetime import date
 
 import streamlit as st
 
-from fitness_dashboard import config
+from fitness_dashboard import config, metrics
 from fitness_dashboard.dashboard import data
 from fitness_dashboard.dashboard.sections.coming_up import show_coming_up
+from fitness_dashboard.dashboard.sections.sessions import show_sessions, show_today
 from fitness_dashboard.dashboard.sections.week_picker import pick_week
 from fitness_dashboard.dashboard.sections.week_progress import show_week
+from fitness_dashboard.models.races import Races
 
 
 def main() -> None:
@@ -21,8 +23,27 @@ def main() -> None:
     if not plan.weeks:
         st.info("Copy `plan.example.toml` to `private/plan.toml` to see your plan here.")
         return
+    try:
+        races = config.load_races()
+    except config.ConfigError as e:
+        st.error(str(e))  # The plan works without them.
+        races = Races()
+    race_days = {race.day for race in races.race}
+    activities, synced = data.activities(), data.last_sync()
+    synced_on = synced.finished_at.date() if synced else date.min
+
+    current = plan.weeks[plan.position(today)]
+    if current.start <= today <= current.end and (planned := plan.sessions(current)):
+        result = metrics.session_results(activities, current, planned, race_days)
+        limit = metrics.run_limit_km(activities, today)
+        show_today(result, races.on(today), today, synced_on, limit)
+
     chosen = pick_week(plan, today)
-    show_week(data.activities(), plan.weeks[chosen], today)
+    week = plan.weeks[chosen]
+    show_week(activities, week, today)
+    if planned := plan.sessions(week):
+        result = metrics.session_results(activities, week, planned, race_days)
+        show_sessions(result, today, synced_on)
     show_coming_up(plan.weeks[chosen + 1 : chosen + 4])
     if plan.rules:
         with st.expander("Your rules for adjusting"):

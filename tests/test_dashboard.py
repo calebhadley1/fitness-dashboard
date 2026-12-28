@@ -123,14 +123,15 @@ def test_goals_explains_missing_or_broken_races(storage, text):
     assert "races.toml" in (page.error or page.info)[0].value
 
 
-def write_plan(first: date, weeks: int) -> None:
+def write_plan(first: date, weeks: int, sessions: str = "") -> None:
     rows = ",".join(
         f"{{start={first + timedelta(7 * n)}, swim=1, bike=0, run=1, strength=1, class=1, "
         f'longest_run_km={6 + n}, note="Note {n}"}}'
         for n in range(weeks)
     )
     (config.DB_PATH.parent / "plan.toml").write_text(
-        f'rules=["Made-up rule."]\n[[phase]]\nname="Base"\nweeks=[{rows}]\n'
+        'easy_run_min_per_km=6\nrules=["Made-up rule."]\n[[phase]]\nname="Base"\n'
+        f"weeks=[{rows}]\nsessions=[{sessions}]\n"
     )
 
 
@@ -164,6 +165,82 @@ def test_this_week_opens_first_and_compares_plan_with_done(storage):
     assert "Limit for your next run: 5.5 km" in captions
     assert "Not in the plan: pilates 1.0 h" in captions
     assert "Made-up rule." in page.markdown[0].value
+
+
+def test_this_week_shows_today_and_the_weeks_sessions(storage):
+    today = date.today()
+    monday = today - timedelta(today.weekday())
+    tomorrow = today + timedelta(1)
+    storage.save_activities(
+        [Activity(id=1, started_at=NOW, type="lap_swimming", duration_s=3000, raw={})]
+    )
+    storage.record_sync(datetime.now(), [])
+    write_plan(
+        monday,
+        2,
+        f'{{day="{today:%a}", name="Drills", part="Swim", steps="Made-up steps"}},'
+        f'{{day="{tomorrow:%a}", name="Easy run", part="Run"}},'
+        f'{{day="{tomorrow:%a}", name="Lifting", part="Strength"}},'
+        f'{{day="{tomorrow:%a}", name="Class", part="Class"}}',
+    )
+    (config.DB_PATH.parent / "races.toml").write_text(f'[[race]]\nname="Tri"\ndate={today}\n')
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    assert page.subheader[0].value == f"Today, {today:%A}"
+    assert page.info[0].value == "Race day: Tri"
+    assert [m.value for m in page.markdown[:2]] == ["**Drills**, 60 min", "Made-up steps"]
+    sessions = page.table[0].value.set_index("Session")
+    assert sessions.loc["Drills", "Result"] == "Done, 50 min"
+    assert len(sessions) == 4
+
+
+def test_this_week_warns_when_todays_run_is_above_the_limit(storage):
+    today = date.today()
+    storage.save_activities(
+        [
+            Activity(id=1, started_at=NOW - timedelta(9), type="running", distance_m=5000),
+            Activity(id=2, started_at=NOW - timedelta(1), type="lap_swimming", duration_s=1800),
+        ]
+    )
+    storage.record_sync(datetime.now(), [])
+    other = f"{today + timedelta(1):%a}"
+    write_plan(
+        today - timedelta(today.weekday()),
+        1,
+        f'{{day="{today:%a}", name="Long run", part="Run", longest_run=true}},'
+        + ",".join(
+            f'{{day="{other}", name="{part}", part="{part}"}}'
+            for part in ("Swim", "Strength", "Class")
+        ),
+    )
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    assert "above your limit of 5.5 km" in page.warning[0].value
+
+
+def test_this_week_still_works_with_broken_races(storage):
+    storage.record_sync(datetime.now(), [])
+    write_plan(date.today() - timedelta(date.today().weekday()), 2)
+    (config.DB_PATH.parent / "races.toml").write_text("[[race]\n")
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    assert "races.toml" in page.error[0].value
+    assert page.metric[0].value == "0.0 of 4 h"
+
+
+def test_this_week_calls_an_empty_day_a_rest_day(storage):
+    today = date.today()
+    storage.record_sync(datetime.now(), [])
+    other = f"{today + timedelta(1):%a}"
+    parts = ("Swim", "Run", "Strength", "Class")
+    write_plan(
+        today - timedelta(today.weekday()),
+        1,
+        ",".join(f'{{day="{other}", name="{part}", part="{part}"}}' for part in parts),
+    )
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    assert "Rest day" in page.info[0].value
 
 
 def test_this_week_moves_between_weeks(storage):
