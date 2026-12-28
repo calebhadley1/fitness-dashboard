@@ -12,6 +12,7 @@ dependencies = [
     "altair>=5.5",
     "garmin-connect-personal-api-python",
     "pandas>=2.2",
+    "pandera[pandas]>=0.37.1",
     "pydantic>=2.11",
     "pydantic-settings>=2.16.4",
     "requests>=2.32",
@@ -46,6 +47,7 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "altair".msg = "Only dashboard/ draws."
 "garmin_personal_api".msg = "Only garmin/ talks to Garmin."
+"pandera".msg = "Tables are described in models/frames.py."
 "requests".msg = "Only garmin/ makes HTTP requests."
 "sqlite3".msg = "Only storage.py talks to the database."
 "streamlit".msg = "Only dashboard/ draws."
@@ -54,6 +56,7 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 [tool.ruff.lint.per-file-ignores]
 "src/fitness_dashboard/dashboard/**" = ["TID251"]
 "src/fitness_dashboard/garmin/*" = ["TID251"]
+"src/fitness_dashboard/models/frames.py" = ["TID251"]
 "src/fitness_dashboard/storage.py" = ["TID251"]
 "tests/*" = ["TID251"]
 

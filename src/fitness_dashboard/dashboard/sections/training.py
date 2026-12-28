@@ -1,15 +1,15 @@
 """Weekly hours beside training load."""
 
-import pandas as pd
 import streamlit as st
 
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.hours import hours_chart
 from fitness_dashboard.dashboard.charts.load import load_chart
 from fitness_dashboard.dashboard.theme import Theme
+from fitness_dashboard.models.frames import Frame, RollingLoad, WeeklyHours
 
 
-def show_training(hours: pd.DataFrame, load: pd.DataFrame, theme: Theme) -> None:
+def show_training(hours: Frame[WeeklyHours], load: Frame[RollingLoad], theme: Theme) -> None:
     left, right = st.columns(2)
     with left:
         st.subheader("Weekly hours")

@@ -1,15 +1,15 @@
 """HRV, resting heart rate and sleep: recent averages, then a chart of each."""
 
-import pandas as pd
 import streamlit as st
 
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.recovery import recovery_chart
 from fitness_dashboard.dashboard.theme import Theme
 from fitness_dashboard.metrics import RecoveryHistory
+from fitness_dashboard.models.frames import Frame, Recovery
 
 
-def show_recovery(recovery: RecoveryHistory, shown: pd.DataFrame, theme: Theme) -> None:
+def show_recovery(recovery: RecoveryHistory, shown: Frame[Recovery], theme: Theme) -> None:
     """The averages come from `recovery`, and the charts cover the days in `shown`."""
     st.subheader("Recovery")
     _tiles(recovery)
@@ -18,9 +18,9 @@ def show_recovery(recovery: RecoveryHistory, shown: pd.DataFrame, theme: Theme) 
 
 def _tiles(recovery: RecoveryHistory) -> None:
     tiles = [
-        ("HRV", "hrv", "ms", 0, "normal"),
-        ("Resting heart rate", "resting_hr", "bpm", 0, "inverse"),
-        ("Sleep", "sleep_h", "h", 1, "normal"),
+        ("HRV", Recovery.hrv, "ms", 0, "normal"),
+        ("Resting heart rate", Recovery.resting_hr, "bpm", 0, "inverse"),
+        ("Sleep", Recovery.sleep_h, "h", 1, "normal"),
     ]
     for tile, (label, column, unit, digits, color) in zip(st.columns(3), tiles, strict=True):
         week = recovery.average(column, 7)
@@ -36,14 +36,16 @@ def _tiles(recovery: RecoveryHistory) -> None:
         )
 
 
-def _charts(shown: pd.DataFrame, theme: Theme) -> None:
+def _charts(shown: Frame[Recovery], theme: Theme) -> None:
     charts = [
-        ("hrv", "HRV (ms)", "HRV (ms)", "Shaded: your usual range, from Garmin."),
-        ("resting_hr", "Beats per minute", "Resting HR", "Resting heart rate."),
-        ("sleep_h", "Hours", "Sleep (h)", "Sleep per night."),
+        (Recovery.hrv, "HRV (ms)", "HRV (ms)", "Shaded: your usual range, from Garmin."),
+        (Recovery.resting_hr, "Beats per minute", "Resting HR", "Resting heart rate."),
+        (Recovery.sleep_h, "Hours", "Sleep (h)", "Sleep per night."),
     ]
     for tile, (column, axis_title, label, note) in zip(st.columns(3), charts, strict=True):
         with tile:
             st.caption(note)
-            chart = recovery_chart(shown, column, axis_title, label, theme, band=column == "hrv")
+            chart = recovery_chart(
+                shown, column, axis_title, label, theme, band=column == Recovery.hrv
+            )
             show(chart, theme, 200)

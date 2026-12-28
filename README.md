@@ -6,7 +6,7 @@
 
 This project plans for all of them together. AI turns sports science and my own Garmin data into one season plan, and the dashboard shows what to do today and how each week compares with the plan.
 
-**Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff and Pyright
+**Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · pandera · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff and Pyright
 
 <img src="docs/this-week.png" width="640" alt="The This week page: today's swim and strength session, hours done per sport, and the result of each session this week">
 
@@ -65,7 +65,7 @@ src/fitness_dashboard/
   sync.py           what to fetch, and what to do with the answer
   storage.py        all SQL
   metrics/          every calculation
-  models/           validated types for records, races, plans and sessions
+  models/           validated types for records, races, plans, sessions and tables
   dashboard/        pages, sections and charts
 ```
 

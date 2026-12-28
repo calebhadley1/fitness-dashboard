@@ -3,20 +3,22 @@
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard.models.frames import Frame, SportBalance
 
-def show_balance(balance: pd.DataFrame) -> None:
+
+def show_balance(balance: Frame[SportBalance]) -> None:
     st.subheader("Balance across sports")
     show_sports(balance)
 
 
-def show_sports(balance: pd.DataFrame) -> None:
-    """A table with a row for each sport in `balance`, from `TrainingHistory.balance`."""
+def show_sports(balance: Frame[SportBalance]) -> None:
+    """A table with a row for each sport in `balance`."""
     table = pd.DataFrame(
         {
-            "Sport": balance["sport"],
-            "Last 7 days": balance["last_7"].map("{:.1f} h".format),
-            "Weekly average, 4 weeks": balance["weekly_avg"].map("{:.1f} h".format),
-            "Last session": balance["days_since"].map(_days_ago),
+            "Sport": balance[SportBalance.sport],
+            "Last 7 days": balance[SportBalance.last_7].map("{:.1f} h".format),
+            "Weekly average, 4 weeks": balance[SportBalance.weekly_avg].map("{:.1f} h".format),
+            "Last session": balance[SportBalance.days_since].map(_days_ago),
         }
     )
     st.dataframe(table, hide_index=True)

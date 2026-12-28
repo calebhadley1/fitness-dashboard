@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from fitness_dashboard.metrics import RecoveryHistory, TrainingHistory, WeekProgress
+from fitness_dashboard.models.frames import Daily, Frame
 from fitness_dashboard.models.plan import PlannedWeek
 from fitness_dashboard.sports import sport_of
 
@@ -75,10 +76,14 @@ def test_metrics_accept_an_empty_history():
     assert TrainingHistory(frame(), TODAY).balance()["last_7"].sum() == 0
 
 
+def hrv(values: dict[str, float | None]) -> Frame[Daily]:
+    """Health data with only HRV. The other columns are there, but empty."""
+    data = pd.DataFrame({"day": list(values), "hrv": list(values.values())})
+    return Daily.validate(data.reindex(columns=list(Daily.to_schema().columns)))
+
+
 def test_recent_average_needs_enough_days():
-    daily = pd.DataFrame(
-        {"day": pd.date_range("2030-03-12", "2030-03-15"), "hrv": [1, 2, 3, None], "sleep_s": 0.0}
-    )
+    daily = hrv({"2030-03-12": 1, "2030-03-13": 2, "2030-03-14": 3, "2030-03-15": None})
     assert RecoveryHistory(daily, TODAY).average("hrv", 6) == 2
     assert RecoveryHistory(daily, TODAY).average("hrv", 7) is None
 
@@ -103,13 +108,7 @@ def test_sports(key, sport):
 
 
 def test_recent_days_shows_a_missing_day_as_a_gap():
-    daily = pd.DataFrame(
-        {
-            "day": pd.to_datetime(["2030-03-01", "2030-03-12", "2030-03-14"]),
-            "hrv": [1.0, 2.0, 3.0],
-            "sleep_s": 0.0,
-        }
-    )
+    daily = hrv({"2030-03-01": 1, "2030-03-12": 2, "2030-03-14": 3})
     recent = RecoveryHistory(daily, TODAY).recent_days(5)
     assert recent["day"].dt.day.tolist() == [12, 13, 14]
     assert recent["hrv"].isna().tolist() == [False, True, False]

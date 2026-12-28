@@ -10,7 +10,8 @@ from typing import NamedTuple
 
 import pandas as pd
 
-from fitness_dashboard.models.records import DAILY_KINDS, Activity, DailyRecord
+from fitness_dashboard.models.frames import Activities, Daily, Frame
+from fitness_dashboard.models.records import Activity, DailyRecord
 from fitness_dashboard.models.results import KindReport
 from fitness_dashboard.sports import sport_of
 
@@ -56,10 +57,6 @@ CREATE TABLE IF NOT EXISTS unread (    -- what the next sync has to fetch again
     start TEXT NOT NULL
 );
 """
-
-
-ACTIVITY_NUMBERS = [name for name in Activity.optional_values() if name != "name"]
-DAILY_NUMBERS = [name for kind in DAILY_KINDS for name in kind.optional_values()]
 
 
 class LastSync(NamedTuple):
@@ -169,26 +166,19 @@ class Storage:
         value = self._scalar("SELECT max(day) FROM daily")
         return date.fromisoformat(value) if value else None
 
-    def activities(self) -> pd.DataFrame:
+    def activities(self) -> Frame[Activities]:
         frame = pd.read_sql_query(
             "SELECT id, started_at, type, name, duration_s, distance_m, avg_hr, "
             "avg_power, training_load, coalesce(json_extract(raw, '$.isParent'), 0) AS is_parent "
             "FROM activities ORDER BY started_at",
             self._db,
         )
-        frame["started_at"] = pd.to_datetime(frame["started_at"])
-        frame["is_parent"] = frame["is_parent"].astype(bool)
-        # A column without any value would otherwise not count as numbers.
-        frame[ACTIVITY_NUMBERS] = frame[ACTIVITY_NUMBERS].astype("float64")
         # Not stored, so a change to the grouping applies to old activities too.
         frame["sport"] = frame["type"].map(sport_of)
-        return frame
+        return Activities.validate(frame)
 
-    def daily(self) -> pd.DataFrame:
-        frame = pd.read_sql_query("SELECT * FROM daily ORDER BY day", self._db)
-        frame["day"] = pd.to_datetime(frame["day"])
-        frame[DAILY_NUMBERS] = frame[DAILY_NUMBERS].astype("float64")
-        return frame
+    def daily(self) -> Frame[Daily]:
+        return Daily.validate(pd.read_sql_query("SELECT * FROM daily ORDER BY day", self._db))
 
     def _scalar(self, sql: str) -> str | None:
         with closing(self._db.execute(sql)) as cursor:

@@ -1,15 +1,15 @@
 """Training load over time."""
 
 import altair as alt
-import pandas as pd
 
 from fitness_dashboard.dashboard.charts.common import AnyChart, hover
 from fitness_dashboard.dashboard.theme import Theme
+from fitness_dashboard.models.frames import Frame, RollingLoad
 
 
-def load_chart(load: pd.DataFrame, theme: Theme) -> AnyChart:
-    names = ["Last 7 days", "4-week average"]
-    long = load.melt("day", names, var_name="measure", value_name="load")
+def load_chart(load: Frame[RollingLoad], theme: Theme) -> AnyChart:
+    names = [RollingLoad.last_7_days, RollingLoad.four_week_average]
+    long = load.melt(RollingLoad.day, names, var_name="measure", value_name="load")
     lines = (
         alt.Chart(long)
         .mark_line(strokeWidth=2, strokeCap="round", strokeJoin="round")
