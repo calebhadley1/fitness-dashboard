@@ -5,7 +5,7 @@ from typing import Annotated
 
 import typer
 
-from fitness_dashboard import app, config
+from fitness_dashboard import app
 from fitness_dashboard.failures import SourceFailed
 from fitness_dashboard.logs import setup_logging
 
@@ -29,7 +29,7 @@ def sync(
     """Fetch new Garmin data."""
     try:
         app.run_sync(since.date() if since else None)
-    except (config.ConfigError, SourceFailed) as e:
+    except SourceFailed as e:
         typer.echo(e, err=True)
         raise typer.Exit(1) from e
 

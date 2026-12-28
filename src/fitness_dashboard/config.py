@@ -24,24 +24,9 @@ class ConfigError(Exception):
 class Settings(BaseSettings):
     """Read from environment variables, then from `.env`."""
 
-    model_config = SettingsConfigDict(
-        env_file=ROOT / ".env",
-        env_ignore_empty=True,
-        extra="ignore",
-        str_strip_whitespace=True,
-        hide_input_in_errors=True,
-    )
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", hide_input_in_errors=True)
 
-    garmin_personal_api_key: SecretStr = Field(
-        default=SecretStr(""), min_length=1, validate_default=True
-    )
-
-
-def load_settings() -> Settings:
-    try:
-        return Settings()
-    except ValidationError as e:
-        raise ConfigError(f"Check {ROOT / '.env'}. {e}") from e
+    garmin_personal_api_key: SecretStr = Field(min_length=1)
 
 
 def load_races(path: Path = RACES_PATH) -> Races:
