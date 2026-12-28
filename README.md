@@ -12,13 +12,11 @@ This project plans for all of them together. AI turns sports science and my own 
 
 ```mermaid
 flowchart LR
-    research["Published research"] --> notes["Knowledge notes<br/>sources and evidence labels"]
-    notes --> draft["Season plan<br/>drafted with Claude, approved by me"]
-    me["Goals, weekly hours<br/>and preferences"] --> draft
-    garmin["Garmin Connect"] --> sync["Sync"] --> db[("SQLite")]
-    db --> draft
-    draft --> dash["Dashboard"]
-    db --> dash
+    research["Sourced<br/>research notes"] --> plan["Season plan<br/>AI drafts,<br/>I approve"]
+    goals["My goals<br/>and hours"] --> plan
+    garmin["Garmin data<br/>in SQLite"] --> plan
+    plan --> dash["Dashboard<br/>plan and<br/>results"]
+    garmin --> dash
 ```
 
 1. **Research.** Claude and I collected studies on each sport, and on combining them, into [short notes](knowledge/README.md). Each conclusion says how strong its evidence is.
