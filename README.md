@@ -1,61 +1,111 @@
 # fitness-dashboard
 
-A personal dashboard that turns my Garmin data into training decisions for three 2027 goals:
+[![CI](https://github.com/calebhadley1/fitness-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/calebhadley1/fitness-dashboard/actions/workflows/ci.yml)
 
-- **Half marathon** (yearly)
-- **HYROX**: 8 × 1 km runs, each followed by a workout station
-- **Olympic triathlon**: 1.5 km swim, 40 km bike, 10 km run
+**Training plans aren't personal enough.** Services like Garmin Coach adapt a plan to you, but build it around one main goal. I have three for 2027: an Olympic triathlon, a HYROX and a half marathon, with strength training all year. They compete for the same hours and the same recovery.
 
-Status: the sync and three pages work: This week, Goals and Metrics. The sync is started by hand until the cloud setup runs it daily. Race-specific views come next.
+This project plans for all of them together. AI turns sports science and my own Garmin data into one season plan, and the dashboard shows what to do today and how each week compares with the plan.
 
-## What it should answer
+**Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff and Pyright
 
-1. Am I on track for each race?
-2. Is this week's mix of run, bike, swim and strength right for the next race?
-3. Am I recovered enough to train hard today?
+<img src="docs/this-week.png" width="640" alt="The This week page: today's swim and strength session, hours done per sport, and the result of each session this week">
 
-## Data source
+*The This week page, with made-up data.*
 
-Garmin's official [Connect Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api/),
-through its [Python client](https://github.com/garmin/connect-personal-api-python).
+## How it works
 
-- Read-only, my own data, personal and non-commercial use.
-- Covers activities and their FIT files, sleep, HRV, heart rate, Body Battery, VO2 max and more.
-- Does not cover everything Garmin Connect shows, so some metrics are calculated here.
-- Keys expire after at most one year. Rate limits exist but are not published.
+```mermaid
+flowchart LR
+    research["Sourced<br/>research notes"] --> plan["Season plan<br/>AI drafts,<br/>I approve"]
+    goals["My goals<br/>and hours"] --> plan
+    garmin["Garmin data<br/>in SQLite"] --> plan
+    plan --> dash["Dashboard<br/>plan and<br/>results"]
+    garmin --> dash
+```
 
-## Plan
+1. **Research.** Claude and I collected studies on each sport, and on combining them, into [short notes](knowledge/README.md). Each conclusion says how strong its evidence is.
+2. **Plan.** Claude drafted a season from those notes, my goals, the hours I have and my recent training. I decide what goes in.
+3. **Train.** The watch records, and the sync copies the activities and daily health data into a local database.
+4. **Compare.** The dashboard matches what I did with what was planned.
 
-1. ~~Prove access~~: done. Activities go back to the start of the account.
-2. ~~Sync~~: done. New data goes into a local SQLite database.
-3. ~~Pages~~: done. Goals has the races and the recent training in their sports. Metrics has balance across sports, load and recovery.
-4. ~~Plan~~: done. A season plan based on sourced notes in [knowledge/](knowledge/README.md), and a page with the sessions for today and each week, compared with what was done.
-5. **Race views**: half marathon pace, HYROX runs and stations, triathlon splits and brick sessions.
-   This is when FIT files get downloaded.
-6. **Weekly review**: a summary with suggested adjustments, optionally written by an LLM.
-
-## Setup
-
-You need [uv](https://docs.astral.sh/uv/).
-
-1. Run `uv sync`.
-2. Copy `.env.example` to `.env`, which git ignores. Create a
-   [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken)
-   and set it as `GARMIN_PERSONAL_API_KEY` there.
-3. Copy `races.example.toml` to `private/races.toml`, also ignored, and set your races.
-4. Copy `plan.example.toml` to `private/plan.toml`, also ignored, and set your weekly hours and sessions. This week compares them with what you did.
-
-## Use
-
-| Command | What it does |
+| Page | What it answers |
 |---|---|
-| `uv run fitness-dashboard sync` | Fetch new data. The first run gets every activity and a year of daily health. |
-| `uv run fitness-dashboard sync --since 2022-01-01` | Also fetch daily health back to an earlier day. |
-| `uv run fitness-dashboard show` | Open the dashboard, visible only to this computer. |
+| **This week** | What do I do today? What is done, missed or still to do this week? |
+| **Goals** | How far away is each race, and how much have I trained for its sports lately? |
+| **Metrics** | How are my sports balanced, and how are load and recovery developing? |
 
-The checks to run, the design rules and the review guidelines are in [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md).
+The AI works on the research and the plan, outside the app. The dashboard itself makes no AI calls: its numbers come from tested code.
 
-## Privacy
+## Engineering highlights
 
-This repository is public. Health data, FIT files and API keys stay out of git, including in tests,
-screenshots and examples.
+- **Sessions sized from a weekly budget.** I set hours per sport, and the code divides them into sessions that add up to the plan. A long run that doesn't fit its week is rejected with an explanation.
+- **Matching that allows for real life.** A session done on another day still counts. Training goes to the session it fits best by day and length, and a race doesn't tick off a workout I skipped.
+- **Advice with a source.** The page warns when today's planned run is more than 10% longer than my longest of the last 30 days, a limit taken from [a study of 5,205 runners](knowledge/combining.md#build-up-single-runs-slowly).
+- **Missing is not zero.** A day without the watch is a gap, not a bad night's sleep. A session since the last sync is "Not synced yet", not "Missed".
+- **A sync that can be interrupted.** It resumes without leaving holes, picks up late uploads and edits, and deletes an activity only after Garmin confirms that it is gone.
+- **Boundaries are enforced, not just described.** Lint rules keep Garmin, SQL and the interface in the modules that own them.
+- **Tested offline.** More than 130 test cases use made-up data and a fake Garmin client. CI runs them on two Python versions, with linting, format and type checks.
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| AI drafts the plan, code does the math | Totals and limits have to be right every time, and can be tested |
+| No change to the plan without my approval | I know how my body feels, and the data doesn't |
+| Garmin's official API | It is read-only and needs no unofficial login |
+| SQLite on one machine | One user and one sync a day don't need a database server |
+| Health data and plans stay out of git | The code is public, my data isn't |
+
+## Project layout
+
+```text
+knowledge/          the research notes behind the plan
+src/fitness_dashboard/
+  garmin/           adapter for Garmin's API
+  sync.py           what to fetch, and what to do with the answer
+  storage.py        all SQL
+  metrics.py        every calculation
+  models/           validated types for records, races, plans and sessions
+  dashboard/        pages, sections and charts
+```
+
+[AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md) hold the design and review rules that the AI coding agents follow in this repository.
+
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/), a Garmin account with data, and a [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken).
+
+```bash
+uv sync
+mkdir -p private
+cp .env.example .env
+cp races.example.toml private/races.toml
+cp plan.example.toml private/plan.toml
+```
+
+Then fill in the three files. Git ignores `.env`, `private/` and `data/`, where the database goes.
+
+| File | What to set |
+|---|---|
+| `.env` | `GARMIN_PERSONAL_API_KEY` |
+| `private/races.toml` | Your races |
+| `private/plan.toml` | Your weekly hours and sessions |
+
+```bash
+uv run fitness-dashboard sync
+uv run fitness-dashboard show
+```
+
+Good to know:
+
+- The first sync gets every activity and a year of daily health data. Add `--since 2022-01-01` to go further back.
+- The dashboard is visible only to your own computer.
+- Garmin's keys expire after at most a year, and its rate limits are not published.
+- This is a personal project, not medical advice.
+
+## What's next
+
+- A weekly review in which AI compares the plan with my data and suggests changes for me to approve
+- Views for each race: half marathon pace, HYROX runs and stations, triathlon splits
+- Sending planned workouts to the watch
+- A daily sync in the cloud
