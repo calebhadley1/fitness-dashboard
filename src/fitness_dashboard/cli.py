@@ -1,12 +1,13 @@
-"""Command line: sync, and open the dashboard."""
+"""Command line: sync, review a week, and open the dashboard."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 import typer
 
 from fitness_dashboard import app
-from fitness_dashboard.failures import SourceFailed
+from fitness_dashboard.config import ConfigError
+from fitness_dashboard.failures import NothingToReview, SourceFailed
 from fitness_dashboard.logs import setup_logging
 
 # Plain tracebacks, as in any other Python program.
@@ -32,6 +33,22 @@ def sync(
     except SourceFailed as e:
         typer.echo(e, err=True)
         raise typer.Exit(1) from e
+
+
+@cli.command()
+def review(
+    week: Annotated[
+        datetime | None,
+        typer.Option(formats=["%Y-%m-%d"], help="Any day of the week to review."),
+    ] = None,
+) -> None:
+    """Print the facts about the last finished week as JSON."""
+    try:
+        facts = app.review_week(date.today(), week.date() if week else None)
+    except (ConfigError, NothingToReview) as e:
+        typer.echo(e, err=True)
+        raise typer.Exit(1) from e
+    typer.echo(facts.model_dump_json(indent=2))
 
 
 @cli.command()
