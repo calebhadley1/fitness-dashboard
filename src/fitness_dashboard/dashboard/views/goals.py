@@ -1,4 +1,4 @@
-"""The season plan, then each race with the recent training in the sports it needs."""
+"""The season plan, then each race with the recent training for it."""
 
 from datetime import date
 
@@ -33,7 +33,7 @@ def main() -> None:
         show_season(season, (races or Races()).race, synced_on, themes.current())
     if races is not None:
         st.subheader("Races")
-        show_races(races.upcoming(today), training.balance(), today)
+        show_races(races.upcoming(today), data.race_preparation(today), today)
 
 
 if __name__ == "__main__":

@@ -9,10 +9,13 @@ from fitness_dashboard.sports import Sport
 
 type Kind = Literal["half marathon", "hyrox", "triathlon"]
 
-SPORTS_OF: dict[Kind, tuple[Sport, ...]] = {
-    "half marathon": ("Run",),
-    "hyrox": ("Run", "Strength"),
-    "triathlon": ("Swim", "Bike", "Run"),
+type Km = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+# The sources are in knowledge/. HYROX has eight runs of 1 km.
+DISTANCES_KM: dict[Kind, dict[Sport, Km]] = {
+    "half marathon": {"Run": 21.1},
+    "hyrox": {"Run": 8},
+    "triathlon": {"Swim": 1.5, "Bike": 40, "Run": 10},
 }
 
 
@@ -24,15 +27,16 @@ class Race(BaseModel):
     kind: Kind | None = None
     target: str | None = None
     estimated: bool = False  # The organizer has not confirmed the date.
+    distances_km: dict[Sport, Km] = {}  # Where the course differs from the usual distance.
 
     def countdown(self, today: date) -> str:
         weeks, days = divmod((self.day - today).days, 7)
         return f"About {weeks} wk" if self.estimated else f"{weeks} wk {days} d"
 
     @property
-    def sports(self) -> tuple[Sport, ...]:
-        """The sports to train for this race."""
-        return SPORTS_OF[self.kind] if self.kind else ()
+    def distances(self) -> dict[Sport, Km]:
+        """How far the race goes in each sport, in km."""
+        return (DISTANCES_KM[self.kind] if self.kind else {}) | self.distances_km
 
     @property
     def notes(self) -> str:

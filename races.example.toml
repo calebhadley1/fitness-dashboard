@@ -2,7 +2,7 @@
 
 [[race]]
 name = "Half marathon"
-kind = "half marathon"  # or "hyrox" or "triathlon": shows recent training in its sports
+kind = "half marathon"  # or "hyrox" or "triathlon": compares your training with its distances
 date = 2027-04-18
 target = "1:50:00"  # optional
 
@@ -16,3 +16,4 @@ estimated = true  # optional: the date is not confirmed yet
 name = "Olympic triathlon"
 kind = "triathlon"
 date = 2027-08-22
+distances_km = { Bike = 36 }  # optional: only where the course differs from 1.5, 40 and 10 km

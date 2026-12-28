@@ -8,11 +8,6 @@ from fitness_dashboard.models.frames import Frame, SportBalance
 
 def show_balance(balance: Frame[SportBalance]) -> None:
     st.subheader("Balance across sports")
-    show_sports(balance)
-
-
-def show_sports(balance: Frame[SportBalance]) -> None:
-    """A table with a row for each sport in `balance`."""
     table = pd.DataFrame(
         {
             "Sport": balance[SportBalance.sport],
