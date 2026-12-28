@@ -8,11 +8,12 @@ from fitness_dashboard.models.frames import Daily, Frame, Recovery
 
 
 class RecoveryHistory:
-    """The stored days of health data, seen from today."""
+    """The stored days of health data up to today, which can be a day in the past."""
 
     def __init__(self, daily: Frame[Daily], today: date) -> None:
+        known = daily[daily[Daily.day] <= pd.Timestamp(today)]
         self._daily = Recovery.validate(
-            daily.assign(**{Recovery.sleep_h: daily[Daily.sleep_s] / 3600})
+            known.assign(**{Recovery.sleep_h: known[Daily.sleep_s] / 3600})
         )
         self._today = today
 
