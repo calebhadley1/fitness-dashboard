@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from fitness_dashboard import metrics
+from fitness_dashboard.models.plan import PlannedWeek
 from fitness_dashboard.sports import sport_of
 
 TODAY = date(2030, 3, 15)  # a Friday
@@ -94,3 +95,74 @@ def test_recent_days_shows_a_missing_day_as_a_gap():
     assert recent["day"].dt.day.tolist() == [12, 13, 14]
     assert recent["hrv"].isna().tolist() == [False, True, False]
     assert metrics.recent_days(daily, TODAY, 1).empty
+
+
+WEEK = PlannedWeek.model_validate(
+    {
+        "start": date(2030, 3, 11),
+        "swim": 1,
+        "bike": 0,
+        "run": 1,
+        "strength": 1.5,
+        "class": 1,
+        "longest_run_km": 8,
+    }
+)
+
+
+def typed(*rows: tuple[str, str, float | None, float | None]) -> pd.DataFrame:
+    data = pd.DataFrame(rows, columns=["started_at", "type", "duration_s", "distance_m"])
+    return data.assign(
+        started_at=pd.to_datetime(data["started_at"]),
+        sport=data["type"].map(sport_of),
+        duration_s=data["duration_s"].astype("float64"),
+        distance_m=data["distance_m"].astype("float64"),
+    )
+
+
+def test_week_progress_compares_the_plan_with_that_week_only():
+    done = typed(
+        ("2030-03-10 23:59", "running", 3600, None),  # Sunday before
+        ("2030-03-11 00:00", "running", 1800, None),
+        ("2030-03-12 08:00", "strength_training", 7200, None),
+        ("2030-03-16 09:00", "hiit", 1800, None),
+        ("2030-03-17 23:00", "indoor_cardio", 900, None),
+        ("2030-03-13 09:00", "pilates", 3600, None),
+        ("2030-03-14 09:00", "running", None, None),
+        ("2030-03-18 00:00", "lap_swimming", 3600, None),  # Monday after
+    )
+    progress = metrics.week_progress(done, WEEK)
+    assert progress["done"].to_dict() == {
+        "Swim": 0,
+        "Bike": 0,
+        "Run": 0.5,
+        "Strength": 2,
+        "Class": 0.75,
+    }
+    assert progress["left"].to_list() == [1, 0, 0.5, 0, 0.25]
+    assert metrics.unplanned_hours(done, WEEK).to_dict() == {"pilates": 1}
+
+
+def test_week_progress_without_activities():
+    assert metrics.week_progress(typed(), WEEK)["done"].to_list() == [0] * 5
+    assert metrics.unplanned_hours(typed(), WEEK).empty
+    assert metrics.run_limit_km(typed(), TODAY) is None
+
+
+@pytest.mark.parametrize(
+    ("day", "metres", "limit"),
+    [
+        ("2030-02-14", 10_000, 11.0),  # The 30th day, today included
+        ("2030-02-13", 10_000, 4.4),
+        ("2030-03-15", 7_700, 8.4),  # 8.47, never rounded up
+        ("2030-03-16", 10_000, 4.4),
+    ],
+)
+def test_run_limit_uses_the_longest_run_of_30_days(day, metres, limit):
+    runs = typed(
+        (f"{day} 18:00", "running", 3600, metres),
+        ("2030-03-01 08:00", "treadmill_running", 1800, 4_000),
+        ("2030-03-02 08:00", "road_biking", 7200, 50_000),
+        ("2030-03-03 08:00", "running", 1800, None),
+    )
+    assert metrics.run_limit_km(runs, TODAY) == limit

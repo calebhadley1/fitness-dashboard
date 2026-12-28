@@ -4,7 +4,8 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from fitness_dashboard.sports import SPORTS
+from fitness_dashboard.models.plan import PARTS, PlannedWeek
+from fitness_dashboard.sports import CLASS_TYPES, SPORTS
 
 
 def _monday(days: pd.Series) -> pd.Series:
@@ -67,6 +68,49 @@ def balance(activities: pd.DataFrame, today: date) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows)
+
+
+def week_progress(activities: pd.DataFrame, week: PlannedWeek) -> pd.DataFrame:
+    """Planned and done hours for each part of the plan."""
+    mine = _during(activities, week)
+    hours = mine["duration_s"].fillna(0) / 3600
+    done = hours.groupby(_part(mine)).sum().reindex(PARTS, fill_value=0.0)
+    planned = pd.Series(week.hours).reindex(PARTS)
+    left = (planned - done).clip(lower=0)
+    return pd.DataFrame({"planned": planned, "done": done, "left": left}).rename_axis("part")
+
+
+def unplanned_hours(activities: pd.DataFrame, week: PlannedWeek) -> pd.Series:
+    """Hours of each activity type that the plan has no place for."""
+    mine = _during(activities, week)
+    other = mine[~_part(mine).isin(PARTS)]
+    return (other["duration_s"].fillna(0) / 3600).groupby(other["type"]).sum()
+
+
+def longest_run_km(activities: pd.DataFrame, first: date, last: date) -> float | None:
+    """The longest run between two days, both included, or None without a recorded distance."""
+    day = activities["started_at"].dt.normalize()
+    mine = (activities["sport"] == "Run") & day.between(pd.Timestamp(first), pd.Timestamp(last))
+    longest = activities.loc[mine, "distance_m"].max()
+    return None if pd.isna(longest) else float(longest) / 1000
+
+
+def run_limit_km(activities: pd.DataFrame, today: date) -> float | None:
+    """10% more than the longest run of the last 30 days, rounded down to 0.1 km.
+
+    The reason is in knowledge/combining.md.
+    """
+    longest = longest_run_km(activities, today - timedelta(29), today)
+    return None if longest is None else (longest * 1000) * 11 // 1000 / 10
+
+
+def _during(activities: pd.DataFrame, week: PlannedWeek) -> pd.DataFrame:
+    return activities[_monday(activities["started_at"]) == pd.Timestamp(week.start)]
+
+
+def _part(activities: pd.DataFrame) -> pd.Series:
+    """The part of the plan each activity counts for. "Other" has none."""
+    return activities["sport"].mask(activities["type"].isin(CLASS_TYPES), "Class")
 
 
 def with_sleep_hours(daily: pd.DataFrame) -> pd.DataFrame:

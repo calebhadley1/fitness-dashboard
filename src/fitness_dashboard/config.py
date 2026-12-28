@@ -5,8 +5,9 @@ import tomllib
 from pathlib import Path
 
 from dotenv import dotenv_values
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from fitness_dashboard.models.plan import Plan
 from fitness_dashboard.models.races import Races
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +15,7 @@ DATA = ROOT / "data"
 DB_PATH = DATA / "fitness.db"
 TOKEN_CACHE = DATA / "bearer-token.json"
 RACES_PATH = ROOT / "private" / "races.toml"
+PLAN_PATH = ROOT / "private" / "plan.toml"
 KEY_NAME = "GARMIN_PERSONAL_API_KEY"
 
 
@@ -30,10 +32,19 @@ def api_key(env_file: Path = ROOT / ".env") -> str:
 
 def load_races(path: Path = RACES_PATH) -> Races:
     """Read the races. No file means no races yet."""
+    return _load(path, Races)
+
+
+def load_plan(path: Path = PLAN_PATH) -> Plan:
+    """Read the season plan. No file means no plan yet."""
+    return _load(path, Plan)
+
+
+def _load[M: BaseModel](path: Path, model: type[M]) -> M:
     if not path.exists():
-        return Races()
+        return model()
     try:
-        return Races.model_validate(tomllib.loads(path.read_text()))
+        return model.model_validate(tomllib.loads(path.read_text()))
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"{path.name} is not valid: {e}") from e
     except ValidationError as e:

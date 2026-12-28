@@ -13,7 +13,8 @@ def main() -> None:
     st.set_page_config(page_title="Fitness dashboard", layout="wide")
     page = st.navigation(
         [
-            st.Page("views/goals.py", title="Goals", default=True),
+            st.Page("views/this_week.py", title="This week", default=True),
+            st.Page("views/goals.py", title="Goals"),
             st.Page("views/metrics.py", title="Metrics"),
         ],
         position="top",
