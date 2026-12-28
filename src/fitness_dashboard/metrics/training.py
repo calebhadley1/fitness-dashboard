@@ -5,6 +5,13 @@ from datetime import date, timedelta
 import pandas as pd
 
 from fitness_dashboard.metrics.week import WeekProgress
+from fitness_dashboard.models.frames import (
+    Activities,
+    Frame,
+    RollingLoad,
+    SportBalance,
+    WeeklyHours,
+)
 from fitness_dashboard.models.plan import PlannedWeek
 from fitness_dashboard.sports import SPORTS
 
@@ -12,62 +19,66 @@ from fitness_dashboard.sports import SPORTS
 class TrainingHistory:
     """All stored activities, seen from today. A multisport race counts once."""
 
-    def __init__(self, activities: pd.DataFrame, today: date) -> None:
+    def __init__(self, activities: Frame[Activities], today: date) -> None:
         self._activities = _count_races_once(activities)
         self._today = today
 
-    def weekly_hours(self, weeks: int) -> pd.DataFrame:
+    def weekly_hours(self, weeks: int) -> Frame[WeeklyHours]:
         """Hours per sport for each of the last `weeks` weeks, with this one. Gaps are zero."""
         this_week = pd.Timestamp(self._today - timedelta(self._today.weekday()))
         index = pd.MultiIndex.from_product(
             [pd.date_range(end=this_week, periods=weeks, freq="7D"), SPORTS],
-            names=["week", "sport"],
+            names=[WeeklyHours.week, WeeklyHours.sport],
         )
-        hours = self._activities["duration_s"].fillna(0) / 3600
+        hours = self._activities[Activities.duration_s].fillna(0) / 3600
         day = self._days()
         monday = day - pd.to_timedelta(day.dt.day_of_week, unit="D")
-        totals = hours.groupby([monday, self._activities["sport"]]).sum()
-        totals.index.names = ["week", "sport"]
-        return totals.reindex(index, fill_value=0.0).rename("hours").reset_index()
+        totals = hours.groupby([monday, self._activities[Activities.sport]]).sum()
+        totals.index.names = index.names
+        hours_of_week = totals.reindex(index, fill_value=0.0).rename(WeeklyHours.hours)
+        return WeeklyHours.validate(hours_of_week.reset_index())
 
-    def rolling_load(self, days: int) -> pd.DataFrame:
+    def rolling_load(self, days: int) -> Frame[RollingLoad]:
         """Training load over the last 7 days, beside the weekly average of the last 28."""
         calendar = pd.date_range(end=pd.Timestamp(self._today), periods=days + 27, freq="D")
         daily = (
-            self._activities["training_load"]
+            self._activities[Activities.training_load]
             .groupby(self._days())
             .sum()
             .reindex(calendar, fill_value=0.0)
         )
         frame = pd.DataFrame(
-            {"Last 7 days": daily.rolling(7).sum(), "4-week average": daily.rolling(28).sum() / 4}
+            {
+                RollingLoad.last_7_days: daily.rolling(7).sum(),
+                RollingLoad.four_week_average: daily.rolling(28).sum() / 4,
+            }
         )
-        return frame.tail(days).rename_axis("day").reset_index()
+        return RollingLoad.validate(frame.tail(days).rename_axis(RollingLoad.day).reset_index())
 
-    def balance(self) -> pd.DataFrame:
+    def balance(self) -> Frame[SportBalance]:
         """For each sport: recent hours, and how long since the last session."""
         now = pd.Timestamp(self._today)
         # A watch with a wrong clock can date an activity in the future.
         activities = self._activities[self._days() <= now]
-        days_ago = (now - activities["started_at"].dt.normalize()).dt.days
+        days_ago = (now - activities[Activities.started_at].dt.normalize()).dt.days
         rows = []
         for sport in SPORTS:
-            mine = activities["sport"] == sport
-            hours = activities["duration_s"].where(mine, 0).fillna(0) / 3600
+            mine = activities[Activities.sport] == sport
+            hours = activities[Activities.duration_s].where(mine, 0).fillna(0) / 3600
             rows.append(
                 {
-                    "sport": sport,
-                    "last_7": hours[days_ago < 7].sum(),
-                    "weekly_avg": hours[days_ago < 28].sum() / 4,
-                    "days_since": int(days_ago[mine].min()) if mine.any() else None,
+                    SportBalance.sport: sport,
+                    SportBalance.last_7: hours[days_ago < 7].sum(),
+                    SportBalance.weekly_avg: hours[days_ago < 28].sum() / 4,
+                    SportBalance.days_since: int(days_ago[mine].min()) if mine.any() else None,
                 }
             )
-        return pd.DataFrame(rows)
+        return SportBalance.validate(pd.DataFrame(rows))
 
     def longest_run_km(self, first: date, last: date) -> float | None:
         """The longest run between two days, both included, or None without a recorded distance."""
         activities = self._between(first, last)
-        longest = activities.loc[activities["sport"] == "Run", "distance_m"].max()
+        longest = activities.loc[activities[Activities.sport] == "Run", Activities.distance_m].max()
         return None if pd.isna(longest) else float(longest) / 1000
 
     def run_limit_km(self) -> float | None:
@@ -82,21 +93,21 @@ class TrainingHistory:
         """The training of one week, to compare with its plan."""
         return WeekProgress(self._between(planned.start, planned.end), planned)
 
-    def _between(self, first: date, last: date) -> pd.DataFrame:
+    def _between(self, first: date, last: date) -> Frame[Activities]:
         inside = self._days().between(pd.Timestamp(first), pd.Timestamp(last))
         return self._activities[inside]
 
     def _days(self) -> pd.Series:
-        return self._activities["started_at"].dt.normalize()
+        return self._activities[Activities.started_at].dt.normalize()
 
 
-def _count_races_once(activities: pd.DataFrame) -> pd.DataFrame:
+def _count_races_once(activities: Frame[Activities]) -> Frame[Activities]:
     """Drop a multisport race's overall record when its legs are there too."""
-    start = activities["started_at"]
-    end = start + pd.to_timedelta(activities["duration_s"].fillna(0), unit="s")
-    legs = start[~activities["is_parent"]]
+    start = activities[Activities.started_at]
+    end = start + pd.to_timedelta(activities[Activities.duration_s].fillna(0), unit="s")
+    legs = start[~activities[Activities.is_parent]]
     counted_by_legs = [
         parent and bool(((legs >= s) & (legs < e)).any())
-        for parent, s, e in zip(activities["is_parent"], start, end, strict=True)
+        for parent, s, e in zip(activities[Activities.is_parent], start, end, strict=True)
     ]
     return activities[~pd.Series(counted_by_legs, index=activities.index, dtype=bool)]

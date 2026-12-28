@@ -30,8 +30,9 @@ Judge designs against this. Anything built for more than this needs a reason.
 - Vendor code belongs in its own adapter, which returns the types in `models/` and reports errors with the exceptions in `failures.py`. Nothing outside `garmin/` knows Garmin's endpoints, paging or odd answers.
 - Garmin's client returns untyped JSON. `models/records.py` is the only description of it: each value we use is declared once, with its type and its place in Garmin's record. Don't add a second schema or a mapping layer.
 - Types used by several modules go in `models/`. A type used by one module stays there. Put logic about a model's own data in its methods.
+- A table that passes between modules has its columns described once, in `models/frames.py`. Annotate it as `Frame[Activities]`, check it with `Activities.validate` where it is made, and write a column as `Activities.duration_s`, so Pyright finds a wrong name.
 - Validate config and Garmin's answers with pydantic models. What cannot be read is counted, shown on the page and fetched again by the next sync.
-- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, Streamlit and Altair in `dashboard/`. If the rule blocks you, move the code. Don't add an exemption.
+- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `storage.py`, pandera in `models/frames.py`, Streamlit and Altair in `dashboard/`. If the rule blocks you, move the code. Don't add an exemption.
 - `storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
 - `metrics/` holds every calculation on stored data. Each class gets its data through the constructor and has one job: `TrainingHistory` covers all training, `WeekProgress` one week against its plan, and `RecoveryHistory` daily health. `dashboard/` only displays results.

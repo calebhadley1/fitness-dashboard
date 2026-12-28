@@ -1,14 +1,19 @@
 """One daily health value over time."""
 
 import altair as alt
-import pandas as pd
 
 from fitness_dashboard.dashboard.charts.common import AnyChart, hover
 from fitness_dashboard.dashboard.theme import Theme
+from fitness_dashboard.models.frames import Frame, Recovery
 
 
 def recovery_chart(
-    daily: pd.DataFrame, column: str, axis_title: str, label: str, theme: Theme, band: bool = False
+    daily: Frame[Recovery],
+    column: str,
+    axis_title: str,
+    label: str,
+    theme: Theme,
+    band: bool = False,
 ) -> AnyChart:
     """`band` shades the usual HRV range behind the line."""
     x = alt.X("day:T", title=None, axis=alt.Axis(grid=False, format="%b %d", tickCount=5))
@@ -23,8 +28,10 @@ def recovery_chart(
     if band:
         layers.append(
             base.mark_area(color=theme.muted, opacity=0.15).encode(
-                x=x, y=alt.Y("hrv_low:Q", title=axis_title).scale(zero=False), y2="hrv_high:Q"
+                x=x,
+                y=alt.Y(f"{Recovery.hrv_low}:Q", title=axis_title).scale(zero=False),
+                y2=f"{Recovery.hrv_high}:Q",
             )
         )
-        columns |= {"hrv_low": "Usual low", "hrv_high": "Usual high"}
+        columns |= {Recovery.hrv_low: "Usual low", Recovery.hrv_high: "Usual high"}
     return alt.layer(*layers, line, hover(daily, columns, theme, ".1f"))
