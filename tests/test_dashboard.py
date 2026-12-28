@@ -128,6 +128,7 @@ def test_this_week_opens_first_and_compares_plan_with_done(storage):
             Activity(id=1, started_at=NOW, type="running", duration_s=3500, distance_m=5000),
             Activity(id=2, started_at=NOW, type="hiit", duration_s=1800),
             Activity(id=3, started_at=NOW, type="pilates", duration_s=3600),
+            Activity(id=4, started_at=NOW, type="strength_training", duration_s=7200),
         ]
     )
     storage.record_sync(datetime.now(), [])
@@ -135,13 +136,13 @@ def test_this_week_opens_first_and_compares_plan_with_done(storage):
     page = AppTest.from_file(str(Path(main.__file__)), default_timeout=30).run()
     assert not page.exception
     assert page.title[0].value == "This week"
-    assert page.metric[0].value == "1.5 of 4 h"
+    assert page.metric[0].value == "2.5 of 4 h"  # The second hour of strength is extra.
     assert page.metric[2].value == "5.0 km"
     week, coming = page.dataframe
     assert week.value[["Sport", "Left"]].to_numpy().tolist() == [
         ["Swim", "1.00 h"],
         ["Run", "Done"],
-        ["Strength", "1.00 h"],
+        ["Strength", "Done"],
         ["Class", "0.50 h"],
     ]
     assert coming.value["Note"].to_list() == ["Note 2", "Note 3", "Note 4"]

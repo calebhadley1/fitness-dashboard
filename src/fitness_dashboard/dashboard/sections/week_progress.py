@@ -13,7 +13,9 @@ CLOSE_ENOUGH = 5 / 60  # Hours. A session a few minutes short still counts as do
 
 def show_week(activities: pd.DataFrame, week: PlannedWeek, today: date) -> None:
     progress = metrics.week_progress(activities, week)
-    _tiles(activities, week, progress["done"].sum(), today)
+    # Extra time in one sport does not make up for a gap in another.
+    done_of_plan = (progress["planned"] - progress["left"]).sum()
+    _tiles(activities, week, done_of_plan, today)
     _table(progress, over=week.end < today)
     unplanned = metrics.unplanned_hours(activities, week)
     if len(unplanned):
@@ -24,7 +26,7 @@ def show_week(activities: pd.DataFrame, week: PlannedWeek, today: date) -> None:
 
 def _tiles(activities: pd.DataFrame, week: PlannedWeek, done: float, today: date) -> None:
     hours, time, run = st.columns(3)
-    hours.metric("Done", f"{done:.1f} of {week.total:g} h", border=True)
+    hours.metric("Done of the plan", f"{done:.1f} of {week.total:g} h", border=True)
     if today < week.start:
         time.metric("Starts in", _days((week.start - today).days), border=True)
     elif today > week.end:
