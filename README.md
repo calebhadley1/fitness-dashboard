@@ -8,6 +8,10 @@ This project plans for all of them together. AI turns sports science and my own 
 
 **Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff and Pyright
 
+<img src="docs/this-week.png" width="640" alt="The This week page: today's swim and strength session, hours done per sport, and the result of each session this week">
+
+*The This week page, with made-up data.*
+
 ## How it works
 
 ```mermaid
