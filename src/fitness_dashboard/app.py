@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 
 def run_sync(since: date | None) -> None:
-    key = config.api_key()
+    key = config.load_settings().garmin_personal_api_key.get_secret_value()
     config.DATA.mkdir(mode=0o700, exist_ok=True)
     with garmin.connect(key, config.TOKEN_CACHE) as source, Storage(config.DB_PATH) as storage:
         report = sync_all(source, storage, date.today(), since)
