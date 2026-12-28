@@ -41,7 +41,7 @@ class KindReport:
     retry_from: date | None  # The first day to fetch again.
 
     @classmethod
-    def of(cls, result: FetchResult, start: date) -> Self:
+    def of(cls, result: FetchResult[Activity | DailyRecord], start: date) -> Self:
         """Report on a result that covers the days from `start`."""
         damaged = [record.day for record in result.records if record.unreadable]
         # A rejected record could be from any of the days, and a damaged one can be misdated.

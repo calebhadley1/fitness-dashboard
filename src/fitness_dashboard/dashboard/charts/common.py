@@ -1,10 +1,10 @@
 """What the charts share: their look, and the values shown at the pointer."""
 
 import altair as alt
-import pandas as pd
 import streamlit as st
 
 from fitness_dashboard.dashboard.theme import Theme
+from fitness_dashboard.models.frames import Frame, Recovery, RollingLoad
 
 type AnyChart = alt.Chart | alt.LayerChart | alt.FacetChart
 
@@ -26,7 +26,9 @@ def show(chart: AnyChart, theme: Theme, height: int) -> None:
     st.altair_chart(styled, theme=None)
 
 
-def hover(data: pd.DataFrame, columns: dict[str, str], theme: Theme, fmt: str) -> alt.Chart:
+def hover(
+    data: Frame[Recovery] | Frame[RollingLoad], columns: dict[str, str], theme: Theme, fmt: str
+) -> alt.Chart:
     """A vertical line that follows the pointer and shows that day's values.
 
     `columns` holds each value's column and what to call it.
