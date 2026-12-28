@@ -1,35 +1,40 @@
 """Command line: sync, and open the dashboard."""
 
-import argparse
-import logging
-import sys
-from datetime import date
+from datetime import datetime
+from typing import Annotated
+
+import typer
 
 from fitness_dashboard import app, config
 from fitness_dashboard.failures import SourceFailed
+from fitness_dashboard.logs import setup_logging
+
+# Plain tracebacks, as in any other Python program.
+cli = typer.Typer(add_completion=False, no_args_is_help=True, pretty_exceptions_enable=False)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(prog="fitness-dashboard")
-    commands = parser.add_subparsers(dest="command", required=True)
-    sync = commands.add_parser("sync", help="fetch new Garmin data")
-    sync.add_argument(
-        "--since", type=date.fromisoformat, help="also fetch back to this day (YYYY-MM-DD)"
-    )
-    commands.add_parser("show", help="open the dashboard")
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    logging.getLogger("garmin_personal_api").setLevel(logging.WARNING)  # One line per request.
+@cli.callback()
+def start() -> None:
+    """Your Garmin training data, on a dashboard."""
+    setup_logging()
 
+
+@cli.command()
+def sync(
+    since: Annotated[
+        datetime | None,
+        typer.Option(formats=["%Y-%m-%d"], help="Also fetch back to this day."),
+    ] = None,
+) -> None:
+    """Fetch new Garmin data."""
     try:
-        if args.command == "show":
-            return app.show_dashboard()
-        app.run_sync(args.since)
+        app.run_sync(since.date() if since else None)
     except (config.ConfigError, SourceFailed) as e:
-        print(e, file=sys.stderr)
-        return 1
-    return 0
+        typer.echo(e, err=True)
+        raise typer.Exit(1) from e
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+@cli.command()
+def show() -> None:
+    """Open the dashboard."""
+    raise typer.Exit(app.show_dashboard())

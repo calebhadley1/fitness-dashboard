@@ -16,6 +16,7 @@ dependencies = [
     "python-dotenv>=1",
     "requests>=2.32",
     "streamlit>=1.69",
+    "typer>=0.30.3",
 ]
 
 [dependency-groups]
@@ -27,7 +28,7 @@ dev = [
 ]
 
 [project.scripts]
-fitness-dashboard = "fitness_dashboard.cli:main"
+fitness-dashboard = "fitness_dashboard.cli:cli"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/fitness_dashboard"]
@@ -51,7 +52,6 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 
 # An exempt file may import any of them, so review still has to check it uses the right one.
 [tool.ruff.lint.per-file-ignores]
-"src/fitness_dashboard/cli.py" = ["T201"]
 "src/fitness_dashboard/dashboard/**" = ["TID251"]
 "src/fitness_dashboard/garmin/*" = ["TID251"]
 "src/fitness_dashboard/storage.py" = ["TID251"]
