@@ -14,4 +14,4 @@ def show_sync_status(synced: LastSync) -> None:
     for problem in synced.problems:
         st.warning(problem)
     if datetime.now() - synced.finished_at > STALE_AFTER:
-        st.warning("This data is more than a day old. Run `fitness-dashboard sync` to refresh it.")
+        st.warning("This data is more than a day old. Press Sync now to refresh it.")

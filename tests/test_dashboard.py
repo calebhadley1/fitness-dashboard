@@ -1,3 +1,4 @@
+import subprocess
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from fitness_dashboard.dashboard import main
 from fitness_dashboard.dashboard.charts.hours import hours_chart
 from fitness_dashboard.dashboard.charts.long_run import long_run_chart
 from fitness_dashboard.dashboard.charts.season import season_chart
+from fitness_dashboard.dashboard.sections import sync_button
 from fitness_dashboard.dashboard.theme import LIGHT
 from fitness_dashboard.dashboard.views.metrics import RANGES
 from fitness_dashboard.planning.races import Race
@@ -39,6 +41,54 @@ def test_page_explains_an_empty_database(storage):
     page = open_page()
     assert not page.exception
     assert "No finished sync" in page.warning[0].value
+
+
+def press_sync(monkeypatch, run) -> AppTest:
+    page = AppTest.from_file(str(Path(main.__file__)), default_timeout=30).run()
+    monkeypatch.setattr(sync_button.subprocess, "run", run)
+    page.button(key="sync_now").click().run()
+    assert not page.exception
+    assert not page.button(key="sync_now").disabled
+    return page
+
+
+def test_sync_button_runs_the_command_once_and_shows_the_new_data(storage, monkeypatch):
+    commands = []
+
+    def sync(command, **_):
+        commands.append(command)
+        with Storage(config.DB_PATH) as synced:  # Another thread than the test's.
+            synced.record_sync(datetime.now(), [])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    page = press_sync(monkeypatch, sync)
+    assert commands == [sync_button.COMMAND]
+    assert not page.warning and not page.error
+    assert page.caption[0].value.startswith("Synced")
+    page.run()
+    assert len(commands) == 1
+
+
+def test_sync_button_shows_why_it_failed_until_a_sync_works(storage, monkeypatch):
+    storage.record_sync(datetime.now(), [])
+    results = [(1, "Line\n" * 9 + "Made-up outage\n"), (0, "")]
+
+    def sync(command, **_):
+        code, stderr = results.pop(0)
+        return subprocess.CompletedProcess(command, code, "", stderr)
+
+    page = press_sync(monkeypatch, sync)
+    assert "The sync failed" in page.error[0].value
+    assert page.code[0].value.splitlines() == ["Line"] * 4 + ["Made-up outage"]
+    assert page.caption[0].value.startswith("Synced")  # The stored data is still shown.
+    page.button(key="sync_now").click().run()
+    assert not page.error
+
+
+def test_sync_button_starts_a_command_that_exists():
+    result = subprocess.run([*sync_button.COMMAND, "--help"], capture_output=True, text=True)
+    assert result.returncode == 0
+    assert "Fetch new Garmin data" in result.stdout
 
 
 @pytest.mark.parametrize("stored", ["nothing", "health", "activity without a duration"])
@@ -412,16 +462,16 @@ def test_this_week_moves_between_weeks(storage):
     storage.record_sync(datetime.now(), [])
     write_plan(monday - timedelta(7), 3)
     page = open_page(THIS_WEEK)
-    previous, current, following = page.button
+    _, previous, current, following = page.button  # The first is Sync now.
     assert current.disabled
     page = previous.click().run()
     assert page.metric[1].value == "Week over"
     assert "Short by" in page.dataframe[0].value
-    assert page.button[0].disabled
-    page = page.button[1].click().run()
+    assert page.button[1].disabled
     page = page.button[2].click().run()
+    page = page.button[3].click().run()
     assert page.metric[1].label == "Starts in"
-    assert page.button[2].disabled
+    assert page.button[3].disabled
     assert not page.exception
 
 
