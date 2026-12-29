@@ -11,6 +11,7 @@ requires-python = ">=3.12"
 dependencies = [
     "altair>=5.5",
     "garmin-connect-personal-api-python",
+    "garmin-fit-sdk>=21.223",
     "pandas>=2.2",
     "pandera[pandas]>=0.37.1",
     "pydantic>=2.11",
@@ -49,6 +50,7 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 "argparse".msg = "Commands are declared with Typer, in cli.py."
 "altair".msg = "Only dashboard/ draws."
 "dotenv".msg = "Settings are fields of config.Settings."
+"garmin_fit_sdk".msg = "Only export/ writes FIT files."
 "garmin_personal_api".msg = "Only garmin/ talks to Garmin."
 "logging.basicConfig".msg = "Logging is set up in logs.py."
 "os.environ".msg = "Settings are fields of config.Settings."
@@ -62,6 +64,7 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 [tool.ruff.lint.per-file-ignores]
 "src/fitness_dashboard/analysis/frames.py" = ["TID251"]
 "src/fitness_dashboard/dashboard/**" = ["TID251"]
+"src/fitness_dashboard/export/*" = ["TID251"]
 "src/fitness_dashboard/garmin/*" = ["TID251"]
 "src/fitness_dashboard/logs.py" = ["TID251"]
 "src/fitness_dashboard/store/frames.py" = ["TID251"]
@@ -80,7 +83,7 @@ exhaustive = true  # A new file or folder has to be given a place here.
 layers = [
     "cli",
     "app",
-    "dashboard | ingestion",
+    "dashboard | export | ingestion",
     "analysis | config | garmin",
     "planning | store",
     "failures | logs | sports | units",
@@ -101,6 +104,17 @@ name = "The dashboard shows stored data and never calls Garmin"
 type = "forbidden"
 source_modules = ["fitness_dashboard.dashboard"]
 forbidden_modules = ["fitness_dashboard.garmin"]
+
+[[tool.importlinter.contracts]]
+name = "The export knows only the plan"
+type = "forbidden"
+source_modules = ["fitness_dashboard.export"]
+forbidden_modules = [
+    "fitness_dashboard.analysis",
+    "fitness_dashboard.config",
+    "fitness_dashboard.garmin",
+    "fitness_dashboard.store",
+]
 
 [tool.pyright]
 include = ["src"]

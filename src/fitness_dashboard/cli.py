@@ -1,4 +1,4 @@
-"""Command line: sync, review a week, and open the dashboard."""
+"""Command line: sync, review a week, export workouts, and open the dashboard."""
 
 from datetime import date, datetime
 from typing import Annotated
@@ -7,7 +7,7 @@ import typer
 
 from fitness_dashboard import app
 from fitness_dashboard.config import ConfigError
-from fitness_dashboard.failures import NothingToReview, SourceFailed
+from fitness_dashboard.failures import NothingToExport, NothingToReview, SourceFailed
 from fitness_dashboard.logs import setup_logging
 
 # Plain tracebacks, as in any other Python program.
@@ -49,6 +49,24 @@ def review(
         typer.echo(e, err=True)
         raise typer.Exit(1) from e
     typer.echo(facts.model_dump_json(indent=2))
+
+
+@cli.command()
+def export(
+    week: Annotated[
+        datetime | None,
+        typer.Option(formats=["%Y-%m-%d"], help="Any day of the week to export."),
+    ] = None,
+) -> None:
+    """Write this week's workouts as files for the watch."""
+    try:
+        paths = app.export_workouts(date.today(), week.date() if week else None)
+    except (ConfigError, NothingToExport) as e:
+        typer.echo(e, err=True)
+        raise typer.Exit(1) from e
+    for path in paths:
+        typer.echo(path)
+    typer.echo("Copy them to GARMIN/NewFiles on the watch, over USB.")
 
 
 @cli.command()

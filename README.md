@@ -67,6 +67,7 @@ src/fitness_dashboard/
   store/            the database, Garmin's records and the tables loaded from it
   planning/         the season plan, its sessions and the races
   analysis/         every calculation, and how training compares with the plan
+  export/           workout files for the watch
   dashboard/        pages, sections and charts
 ```
 
@@ -96,9 +97,12 @@ Then fill in the three files. Git ignores `.env`, `private/` and `data/`, where 
 uv run fitness-dashboard sync
 uv run fitness-dashboard show
 uv run fitness-dashboard review  # the facts about last week, as JSON
+uv run fitness-dashboard export  # this week's workouts, as files for the watch
 ```
 
 To review a week with [Claude Code](https://claude.com/claude-code), open it in this folder and type `/weekly-review`. It sends the facts about your training and health, and your plan, to Anthropic.
+
+The export writes a file for each session that has a `workout` in `private/plan.toml`. Garmin's API and website don't accept planned workouts, so copy the files to `GARMIN/NewFiles` on the watch over USB. This has not been tried on a watch yet.
 
 Good to know:
 
@@ -110,5 +114,5 @@ Good to know:
 ## What's next
 
 - Times for the HYROX stations, which the synced data doesn't have
-- Sending planned workouts to the watch
+- Trying the exported workouts on a watch
 - A daily sync in the cloud
