@@ -4,7 +4,7 @@ Garmin's client returns plain JSON without types, so the ones we rely on are dec
 """
 
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime, time
 from typing import Annotated, Any, ClassVar, Self
 
 from pydantic import (
@@ -37,6 +37,9 @@ def _none_if_odd(value: Any, check: ValidatorFunctionWrapHandler, info: Validati
 LIMIT = 1e9
 Finite = Annotated[float, Field(allow_inf_nan=False, ge=-LIMIT, le=LIMIT)]
 Number = Annotated[Finite | None, WrapValidator(_none_if_odd)]
+Amount = Annotated[Annotated[Finite, Field(ge=0)] | None, WrapValidator(_none_if_odd)]
+# Before any real record. A sync looks back from the last stored day, which fails in the year 1.
+EARLIEST = date(1970, 1, 1)
 Text = Annotated[str | None, WrapValidator(_none_if_odd)]
 
 
@@ -90,11 +93,13 @@ class Activity(Record):
     expected = {"duration_s": "duration", "training_load": "training load"}
 
     id: int = Field(gt=0, lt=2**63, validation_alias="activityId")
-    started_at: NaiveDatetime = Field(validation_alias="startTimeLocal")  # Local time.
+    started_at: NaiveDatetime = Field(  # Local time.
+        ge=datetime.combine(EARLIEST, time()), validation_alias="startTimeLocal"
+    )
     type: str = Field(validation_alias=AliasPath("activityType", "typeKey"))
     name: Text = Field(None, validation_alias="activityName")
-    duration_s: Number = Field(None, validation_alias="duration")
-    distance_m: Number = Field(None, validation_alias="distance")
+    duration_s: Amount = Field(None, validation_alias="duration")
+    distance_m: Amount = Field(None, validation_alias="distance")
     avg_hr: Number = Field(None, validation_alias="averageHR")
     avg_power: Number = Field(None, validation_alias="avgPower")
     training_load: Number = Field(None, validation_alias="activityTrainingLoad")
@@ -107,7 +112,7 @@ class Activity(Record):
 class DailyRecord(Record):
     """One kind of daily health record."""
 
-    day: date = Field(validation_alias="calendarDate")
+    day: date = Field(ge=EARLIEST, validation_alias="calendarDate")
 
 
 class Summary(DailyRecord):
@@ -146,9 +151,10 @@ class Vo2(DailyRecord):
 
     # Garmin has one part for running and one for cycling, and leaves out the other.
     day: date = Field(
+        ge=EARLIEST,
         validation_alias=AliasChoices(
             AliasPath("generic", "calendarDate"), AliasPath("cycling", "calendarDate")
-        )
+        ),
     )
     vo2_max: Number = Field(None, validation_alias=AliasPath("generic", "vo2MaxPreciseValue"))
 
