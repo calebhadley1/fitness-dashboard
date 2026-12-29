@@ -4,11 +4,10 @@ from datetime import date, datetime, timedelta
 import pytest
 from typer.testing import CliRunner
 
-from fitness_dashboard import app, config
+from fitness_dashboard import app
 from fitness_dashboard.cli import cli
 from fitness_dashboard.failures import NothingToReview
-from fitness_dashboard.store.records import Activity, Hrv, Sleep
-from fitness_dashboard.store.storage import Storage
+from fitness_dashboard.store.records import Activity, Hrv, Sleep, Summary
 
 MONDAY = date(2030, 3, 11)  # The week under review.
 TODAY = MONDAY + timedelta(7)
@@ -42,16 +41,12 @@ def activity(id: int, day: str, type: str, minutes: float, km: float | None = No
 
 
 @pytest.fixture
-def storage(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
-    monkeypatch.setattr(config.load_races, "__defaults__", (tmp_path / "races.toml",))
-    monkeypatch.setattr(config.load_plan, "__defaults__", (tmp_path / "plan.toml",))
+def storage(storage, tmp_path):
     (tmp_path / "plan.toml").write_text(PLAN)
     (tmp_path / "races.toml").write_text(
         '[[race]]\nname = "Past"\ndate = 2030-03-01\n[[race]]\nname = "Next"\ndate = 2030-03-28\n'
     )
-    with Storage(config.DB_PATH) as storage:
-        yield storage
+    return storage
 
 
 def test_the_facts_of_the_last_finished_week(storage):
@@ -155,8 +150,54 @@ def test_the_command_prints_the_facts_without_activity_names(storage, monkeypatc
     assert "Secret place" not in result.stdout
 
 
-def test_a_broken_plan_is_a_message(storage):
-    config.load_plan.__defaults__[0].write_text("[[phase]\n")
+def test_a_broken_plan_is_a_message(storage, tmp_path):
+    (tmp_path / "plan.toml").write_text("[[phase]\n")
     result = CliRunner().invoke(cli, ["review"])
     assert result.exit_code == 1
     assert "plan.toml is not valid" in result.stderr
+
+
+def test_averages_cover_exactly_7_and_28_days(storage):
+    sunday = MONDAY + timedelta(6)
+    for ago in range(29):
+        value = 50 if ago < 7 else 40 if ago < 28 else 1000
+        day = sunday - timedelta(ago)
+        storage.save_daily(
+            [
+                Hrv(day=day, hrv=value),
+                Summary(day=day, resting_hr=value),
+                Sleep(day=day, sleep_s=value * 360),
+            ]
+        )
+    recovery = app.review_week(TODAY).recovery
+    assert (recovery.hrv_ms_7_days, recovery.hrv_ms_28_days) == (50, 42.5)
+    assert (recovery.resting_hr_7_days, recovery.resting_hr_28_days) == (50, 42.5)
+    assert (recovery.sleep_h_7_days, recovery.sleep_h_28_days) == (5, 4.2)  # 4.25 hours
+
+
+def test_numbers_are_rounded_for_reading(storage):
+    storage.save_activities(
+        [
+            activity(1, "2030-03-11", "strength_training", 60),
+            activity(2, "2030-03-12", "running", 60, 7.04),
+            activity(3, "2030-03-13", "lap_swimming", 50),
+            activity(4, "2030-03-14", "pilates", 50),
+        ]
+    )
+    facts = app.review_week(TODAY)
+    assert (facts.done_of_plan_h, facts.done_of_plan_percent) == (2.83, 94)
+    assert facts.outside_the_plan_h == {"pilates": 0.83}
+    assert facts.long_run.longest_km == 7.0
+
+
+def test_a_week_under_way_includes_today(storage):
+    storage.save_activities([activity(1, str(TODAY), "running", 60, 8)])
+    assert app.review_week(TODAY, TODAY).long_run.longest_km == 8
+
+
+def test_the_three_weeks_after_are_listed(storage, tmp_path):
+    starts = [str(MONDAY + timedelta(7 * n)) for n in range(5)]
+    weeks = ", ".join(WEEK.format(start, 1, 6, "") for start in starts)
+    (tmp_path / "plan.toml").write_text(f'[[phase]]\nname = "Base"\nweeks = [{weeks}]\n')
+    after = app.review_week(TODAY).weeks_after
+    assert [str(week.start) for week in after] == starts[1:4]

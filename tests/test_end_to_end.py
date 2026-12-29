@@ -23,20 +23,14 @@ TODAY = str(date.today())
 
 
 @pytest.fixture
-def sync(tmp_path, monkeypatch):
+def sync(monkeypatch):
     """Runs the sync command against a fake Garmin."""
-    monkeypatch.setattr(cli, "setup_logging", lambda: None)
-    monkeypatch.setattr(config, "DATA", tmp_path)
-    monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
-    monkeypatch.setattr(config, "TOKEN_CACHE", tmp_path / "token.json")
-    monkeypatch.setattr(config.load_races, "__defaults__", (tmp_path / "races.toml",))
-    monkeypatch.setattr(config.load_plan, "__defaults__", (tmp_path / "plan.toml",))
     monkeypatch.setenv("GARMIN_PERSONAL_API_KEY", "made-up")
 
     def run(client: FakeGarmin | None):
         @contextmanager
         def connect(api_key, token_cache):
-            assert (api_key, token_cache) == ("made-up", tmp_path / "token.json")
+            assert (api_key, token_cache) == ("made-up", config.TOKEN_CACHE)
             if client is None:
                 raise SourceFailed("Made-up outage")
             yield garmin.GarminSource(client, sleep=lambda _: None)
@@ -78,6 +72,7 @@ def test_a_failed_sync_keeps_what_the_page_showed(sync):
     assert after.dataframe[0].value.equals(before.dataframe[0].value)
 
 
+@pytest.mark.enable_socket  # It tries the address that other computers would use.
 def test_only_this_computer_can_open_the_dashboard():
     """The page has no login. This starts the real server, but opens no page."""
     with socket.socket() as free:

@@ -62,6 +62,34 @@ def test_an_incomplete_answer_does_not_delete_activities():
     assert len(storage.activities()) == 5
 
 
+@pytest.mark.parametrize(("missing", "left"), [(10, 0), (11, 11)])
+def test_at_most_10_deletions_are_checked(missing, left):
+    storage = Storage(":memory:")
+    run(FakeGarmin([activity(i, "2030-03-12") for i in range(1, missing + 1)]), storage)
+    run(FakeGarmin([]), storage)
+    assert len(storage.activities()) == left
+
+
+def test_a_sync_looks_back_14_days():
+    garmin, storage = FakeGarmin([activity(1, str(TODAY))]), Storage(":memory:")
+    run(garmin, storage)
+    garmin.ranges.clear()
+    # Uploaded late: one just inside the 14 days, and one just outside.
+    garmin.all += [activity(2, "2030-03-01"), activity(3, "2030-02-28")]
+    run(garmin, storage)
+    assert storage.activities()["id"].to_list() == [2, 1]
+    assert garmin.ranges[0][0] == date(2030, 3, 1)
+
+
+@pytest.mark.parametrize(("activities", "reported"), [(4, False), (5, True)])
+def test_a_value_is_expected_from_5_records_on(activities, reported):
+    garmin = FakeGarmin([activity(i, "2030-03-12") for i in range(1, activities + 1)])
+    for record in garmin.all:
+        del record["activityTrainingLoad"]
+    problems = run(garmin, Storage(":memory:"))
+    assert any("training load" in problem for problem in problems) == reported
+
+
 def test_many_missing_activities_are_kept_without_asking_about_each(caplog):
     storage = Storage(":memory:")
     run(FakeGarmin([activity(i, "2030-03-12") for i in range(1, 251)]), storage)

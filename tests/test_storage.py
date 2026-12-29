@@ -1,3 +1,4 @@
+import stat
 from datetime import datetime
 
 import pandas as pd
@@ -45,3 +46,8 @@ def test_an_odd_race_mark_does_not_stop_the_activities_from_loading(odd):
             for n, raw in enumerate(raws, start=1)
         )
         assert storage.activities()["is_parent"].to_list() == [True, False, False, False]
+
+
+def test_only_the_owner_can_open_the_data_folder(tmp_path):
+    with Storage(tmp_path / "data" / "test.db"):
+        assert stat.S_IMODE((tmp_path / "data").stat().st_mode) == 0o700

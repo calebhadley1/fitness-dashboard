@@ -20,7 +20,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 ## Rules
 
 - This repository is public. Health data, race plans, locations and secrets stay out of git, including tests, screenshots, commit messages and PR text. They belong in `.env`, `private/` or `data/`.
-- Tests run offline with made-up data. Fake the Garmin client instead of calling it.
+- Tests run offline with made-up data, and `tests/conftest.py` keeps the owner's files out of reach. Don't work around it.
 - The page has no login, so it listens on localhost only. Don't change that without adding one.
 - Use Garmin's official Personal API, never an unofficial login.
 
@@ -66,6 +66,23 @@ Judge designs against this. Anything built for more than this needs a reason.
 - Show what happened before judging it. Low load can be a planned off-season. Don't make medical or injury claims.
 - Days and weeks use the activity's local time. Weeks start on Monday.
 - Before relying on a Garmin field, check that real records have it, then describe only its name and type in code and PRs.
+
+## Tests
+
+Choose the kind of test by what can go wrong:
+
+| What can go wrong | Test |
+|---|---|
+| A calculation | An example with the expected value worked out by hand, not copied from the output |
+| A limit, such as 7 days or half the time | A case on each side of it |
+| A rule that must hold for any input, such as "nothing is counted twice" | `tests/test_properties.py`, with Hypothesis |
+| Garmin sends something odd | `tests/test_properties.py`, where a new value from Garmin joins the records at random |
+| The parts don't fit together | `tests/test_end_to_end.py`, from the fake Garmin to the page |
+
+- Fake only what is outside this project, such as Garmin or the date. Use the real database code.
+- Make tables with `tests/tables.py`, the database with the `storage` fixture, and Garmin's answers with `tests/fake_garmin.py`.
+- When Hypothesis finds a bug, fix it and add its example as a normal test. If it is an old bug, say so and fix it in its own commit.
+- Coverage shows what no test runs, not what is tested. There is no target for it.
 
 ## Finishing a change
 

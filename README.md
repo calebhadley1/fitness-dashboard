@@ -45,7 +45,7 @@ The AI works on the research, the plan and [the weekly review](.claude/skills/we
 - **Missing is not zero.** A day without the watch is a gap, not a bad night's sleep. A session since the last sync is "Not synced yet", not "Missed".
 - **A sync that can be interrupted.** It resumes without leaving holes, picks up late uploads and edits, and deletes an activity only after Garmin confirms that it is gone.
 - **Boundaries are enforced, not just described.** Lint rules keep Garmin, SQL and the interface in the modules that own them, and CI checks which folder may import which.
-- **Tested offline.** More than 130 test cases use made-up data and a fake Garmin client. CI runs them on two Python versions, with linting, format and type checks.
+- **Tested offline.** More than 270 test cases use made-up data and a fake Garmin client. Some try random input, to find what nobody thought of. CI runs them on two Python versions, with linting, format and type checks.
 
 ## Design decisions
 
