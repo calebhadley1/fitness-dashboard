@@ -10,7 +10,7 @@ from fitness_dashboard.dashboard.sections.coming_up import show_coming_up
 from fitness_dashboard.dashboard.sections.sessions import show_sessions, show_today
 from fitness_dashboard.dashboard.sections.week_picker import pick_week
 from fitness_dashboard.dashboard.sections.week_progress import show_week
-from fitness_dashboard.models.races import Races
+from fitness_dashboard.planning.races import Races
 
 
 def main() -> None:

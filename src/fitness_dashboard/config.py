@@ -6,8 +6,8 @@ from pathlib import Path
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from fitness_dashboard.models.plan import Plan
-from fitness_dashboard.models.races import Races
+from fitness_dashboard.planning.plan import Plan
+from fitness_dashboard.planning.races import Races
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"

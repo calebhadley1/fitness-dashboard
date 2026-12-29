@@ -2,9 +2,10 @@
 
 import altair as alt
 
+from fitness_dashboard.analysis.frames import RollingLoad
 from fitness_dashboard.dashboard.charts.common import AnyChart, hover
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, RollingLoad
+from fitness_dashboard.store.frames import Frame
 
 
 def load_chart(load: Frame[RollingLoad], theme: Theme) -> AnyChart:

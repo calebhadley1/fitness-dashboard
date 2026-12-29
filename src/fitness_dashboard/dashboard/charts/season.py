@@ -6,10 +6,11 @@ import altair as alt
 import pandas as pd
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis.frames import SeasonWeeks
 from fitness_dashboard.dashboard.charts.common import HOUR_LABELS, AnyChart, week_edges
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, SeasonWeeks
-from fitness_dashboard.models.races import Race
+from fitness_dashboard.planning.races import Race
+from fitness_dashboard.store.frames import Frame
 
 PLANNED, DONE = "Planned", "Done of the plan"
 ROW = 0.09  # The height of a line of labels above the bars, as a share of the highest bar.

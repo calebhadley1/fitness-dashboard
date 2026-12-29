@@ -6,8 +6,9 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
-from fitness_dashboard.models.races import Race
-from fitness_dashboard.models.sessions import PlannedSession, SessionResult, WeekResult
+from fitness_dashboard.analysis.matching import SessionResult, WeekResult
+from fitness_dashboard.planning.races import Race
+from fitness_dashboard.planning.sessions import PlannedSession
 
 
 def show_today(

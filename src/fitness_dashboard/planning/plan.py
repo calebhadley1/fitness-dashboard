@@ -7,7 +7,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fitness_dashboard import units
-from fitness_dashboard.models.sessions import (
+from fitness_dashboard.planning.sessions import (
     Part,
     PlannedSession,
     Session,

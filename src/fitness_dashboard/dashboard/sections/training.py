@@ -2,11 +2,12 @@
 
 import streamlit as st
 
+from fitness_dashboard.analysis.frames import RollingLoad, WeeklyHours
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.hours import hours_chart
 from fitness_dashboard.dashboard.charts.load import load_chart
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, RollingLoad, WeeklyHours
+from fitness_dashboard.store.frames import Frame
 
 
 def show_training(hours: Frame[WeeklyHours], load: Frame[RollingLoad], theme: Theme) -> None:

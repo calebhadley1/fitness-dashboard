@@ -4,14 +4,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from fitness_dashboard.metrics.recovery import RecoveryHistory
-from fitness_dashboard.metrics.training import TrainingHistory
-from fitness_dashboard.metrics.week import WeekProgress
-from fitness_dashboard.models.frames import Activities, Daily, Frame, PartHours, Recovery
-from fitness_dashboard.models.plan import Plan, PlannedWeek
-from fitness_dashboard.models.races import Races
-from fitness_dashboard.models.results import LastSync
-from fitness_dashboard.models.review import (
+from fitness_dashboard.analysis.facts import (
     ComingWeekFacts,
     ExtraFacts,
     LongRunFacts,
@@ -24,7 +17,16 @@ from fitness_dashboard.models.review import (
     SyncFacts,
     WeekFacts,
 )
-from fitness_dashboard.models.sessions import PARTS, WeekResult
+from fitness_dashboard.analysis.frames import PartHours, Recovery
+from fitness_dashboard.analysis.matching import WeekResult
+from fitness_dashboard.analysis.recovery import RecoveryHistory
+from fitness_dashboard.analysis.training import TrainingHistory
+from fitness_dashboard.analysis.week import WeekProgress
+from fitness_dashboard.planning.plan import Plan, PlannedWeek
+from fitness_dashboard.planning.races import Races
+from fitness_dashboard.planning.sessions import PARTS
+from fitness_dashboard.store.frames import Activities, Daily, Frame
+from fitness_dashboard.store.results import LastSync
 
 WEEKS_BEFORE = 4
 WEEKS_AFTER = 3

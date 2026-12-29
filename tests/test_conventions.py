@@ -28,7 +28,7 @@ def test_every_table_in_a_signature_names_its_columns():
         for path in SOURCE.rglob("*.py")
         for line in plain_frames(path.read_text())
     ]
-    assert not found, f"Use a Frame from models/frames.py instead of pd.DataFrame: {found}"
+    assert not found, f"Use a Frame from store/ or analysis/ instead of pd.DataFrame: {found}"
 
 
 def test_a_plain_frame_is_found():
@@ -43,7 +43,8 @@ HAND_WRITTEN = re.compile(r"\}[\"']? ?(km|h|hours?|min|mi)\b")  # Like f"{hours:
 def test_times_and_distances_are_written_by_units():
     found = [
         f"{path.relative_to(SOURCE)}:{number}"
-        for path in [*SOURCE.glob("dashboard/**/*.py"), *SOURCE.glob("models/*.py")]
+        for folder in ("analysis", "dashboard", "planning")
+        for path in SOURCE.glob(f"{folder}/**/*.py")
         for number, line in enumerate(path.read_text().splitlines(), start=1)
         if HAND_WRITTEN.search(line)
     ]

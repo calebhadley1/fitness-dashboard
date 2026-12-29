@@ -22,6 +22,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.18",
     "pandas-stubs>=3.1.2.261202",
     "pyright>=1.1.400",
     "pytest>=8",
@@ -52,19 +53,54 @@ select = ["E", "F", "I", "UP", "B", "T20", "TID251"]
 "logging.basicConfig".msg = "Logging is set up in logs.py."
 "os.environ".msg = "Settings are fields of config.Settings."
 "os.getenv".msg = "Settings are fields of config.Settings."
-"pandera".msg = "Tables are described in models/frames.py."
+"pandera".msg = "Tables are described in store/frames.py and analysis/frames.py."
 "requests".msg = "Only garmin/ makes HTTP requests."
-"sqlite3".msg = "Only storage.py talks to the database."
+"sqlite3".msg = "Only store/storage.py talks to the database."
 "streamlit".msg = "Only dashboard/ draws."
 
 # An exempt file may import any of them, so review still has to check it uses the right one.
 [tool.ruff.lint.per-file-ignores]
+"src/fitness_dashboard/analysis/frames.py" = ["TID251"]
 "src/fitness_dashboard/dashboard/**" = ["TID251"]
 "src/fitness_dashboard/garmin/*" = ["TID251"]
 "src/fitness_dashboard/logs.py" = ["TID251"]
-"src/fitness_dashboard/models/frames.py" = ["TID251"]
-"src/fitness_dashboard/storage.py" = ["TID251"]
+"src/fitness_dashboard/store/frames.py" = ["TID251"]
+"src/fitness_dashboard/store/storage.py" = ["TID251"]
 "tests/*" = ["TID251"]
+
+# Keeps the capabilities apart, so that work on one needs no knowledge of the others.
+[tool.importlinter]
+root_package = "fitness_dashboard"
+
+[[tool.importlinter.contracts]]
+name = "Each part imports only parts below it, and none beside it"
+type = "layers"
+containers = ["fitness_dashboard"]
+exhaustive = true  # A new file or folder has to be given a place here.
+layers = [
+    "cli",
+    "app",
+    "dashboard | ingestion",
+    "analysis | config | garmin",
+    "planning | store",
+    "failures | logs | sports | units",
+]
+
+[[tool.importlinter.contracts]]
+name = "Getting data from Garmin knows nothing about the plan or its analysis"
+type = "forbidden"
+source_modules = ["fitness_dashboard.garmin", "fitness_dashboard.ingestion"]
+forbidden_modules = [
+    "fitness_dashboard.analysis",
+    "fitness_dashboard.config",
+    "fitness_dashboard.planning",
+]
+
+[[tool.importlinter.contracts]]
+name = "The dashboard shows stored data and never calls Garmin"
+type = "forbidden"
+source_modules = ["fitness_dashboard.dashboard"]
+forbidden_modules = ["fitness_dashboard.garmin"]
 
 [tool.pyright]
 include = ["src"]

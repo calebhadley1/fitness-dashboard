@@ -9,8 +9,8 @@ from garmin_personal_api import GarminPersonalApiClient, HttpError
 from pydantic import ValidationError
 
 from fitness_dashboard.garmin.errors import translated_errors
-from fitness_dashboard.models.records import Activity, DailyRecord, Hrv, Sleep, Summary, Vo2
-from fitness_dashboard.models.results import ActivityResult, FetchResult
+from fitness_dashboard.store.records import Activity, DailyRecord, Hrv, Sleep, Summary, Vo2
+from fitness_dashboard.store.results import ActivityResult, FetchResult
 
 PAGE = 100
 

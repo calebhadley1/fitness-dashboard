@@ -7,8 +7,8 @@ from typer.testing import CliRunner
 from fitness_dashboard import app, config
 from fitness_dashboard.cli import cli
 from fitness_dashboard.failures import NothingToReview
-from fitness_dashboard.models.records import Activity, Hrv, Sleep
-from fitness_dashboard.storage import Storage
+from fitness_dashboard.store.records import Activity, Hrv, Sleep
+from fitness_dashboard.store.storage import Storage
 
 MONDAY = date(2030, 3, 11)  # The week under review.
 TODAY = MONDAY + timedelta(7)

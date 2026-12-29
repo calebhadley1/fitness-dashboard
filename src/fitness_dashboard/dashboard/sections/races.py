@@ -7,13 +7,13 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis import RacePreparation, SeasonProgress
+from fitness_dashboard.analysis.frames import LongRuns
+from fitness_dashboard.analysis.race import WEEKS
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.long_run import long_run_chart
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.metrics import RacePreparation, SeasonProgress
-from fitness_dashboard.metrics.race import WEEKS
-from fitness_dashboard.models.frames import LongRuns
-from fitness_dashboard.models.races import Race
+from fitness_dashboard.planning.races import Race
 
 
 def show_races(

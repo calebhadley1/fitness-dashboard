@@ -7,13 +7,14 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis import SeasonProgress
+from fitness_dashboard.analysis.frames import SeasonWeeks
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.season import season_chart
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.metrics import SeasonProgress
-from fitness_dashboard.models.frames import Frame, SeasonWeeks
-from fitness_dashboard.models.races import Race
-from fitness_dashboard.models.sessions import PARTS
+from fitness_dashboard.planning.races import Race
+from fitness_dashboard.planning.sessions import PARTS
+from fitness_dashboard.store.frames import Frame
 
 
 def show_season(

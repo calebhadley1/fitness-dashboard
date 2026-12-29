@@ -4,16 +4,11 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from fitness_dashboard.metrics.week import WeekProgress
-from fitness_dashboard.models.frames import (
-    Activities,
-    Frame,
-    RollingLoad,
-    SportBalance,
-    WeeklyHours,
-)
-from fitness_dashboard.models.plan import PlannedWeek
+from fitness_dashboard.analysis.frames import RollingLoad, SportBalance, WeeklyHours
+from fitness_dashboard.analysis.week import WeekProgress
+from fitness_dashboard.planning.plan import PlannedWeek
 from fitness_dashboard.sports import SPORTS
+from fitness_dashboard.store.frames import Activities, Frame
 
 
 class TrainingHistory:

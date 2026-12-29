@@ -4,7 +4,7 @@ from datetime import date
 
 import streamlit as st
 
-from fitness_dashboard.models.plan import Plan
+from fitness_dashboard.planning.plan import Plan
 
 MOVED = "weeks_from_current"  # Relative, so an open page moves on when a new week starts.
 

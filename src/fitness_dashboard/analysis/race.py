@@ -6,8 +6,9 @@ from typing import Literal, NamedTuple
 
 import pandas as pd
 
-from fitness_dashboard.models.frames import Activities, Frame, RaceParts
+from fitness_dashboard.analysis.frames import RaceParts
 from fitness_dashboard.sports import CLASS_TYPES, Sport
+from fitness_dashboard.store.frames import Activities, Frame
 
 WEEKS = 8  # Our own choice: long enough to include a long session after an easy week.
 STRAIGHT_AFTER = pd.Timedelta(minutes=30)  # Time to change, but not to rest.

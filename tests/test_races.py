@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from fitness_dashboard.config import ConfigError, load_races
-from fitness_dashboard.models.races import Race
+from fitness_dashboard.planning.races import Race
 
 TODAY = date(2030, 5, 1)
 

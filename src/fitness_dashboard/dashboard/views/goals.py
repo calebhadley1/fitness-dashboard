@@ -5,13 +5,13 @@ from datetime import date
 import streamlit as st
 
 from fitness_dashboard import config
+from fitness_dashboard.analysis import SeasonProgress
 from fitness_dashboard.dashboard import data
 from fitness_dashboard.dashboard import theme as themes
 from fitness_dashboard.dashboard.sections.races import show_races
 from fitness_dashboard.dashboard.sections.season import show_season
-from fitness_dashboard.metrics import SeasonProgress
-from fitness_dashboard.models.plan import Plan
-from fitness_dashboard.models.races import Races
+from fitness_dashboard.planning.plan import Plan
+from fitness_dashboard.planning.races import Races
 
 
 def main() -> None:

@@ -2,8 +2,8 @@ from datetime import datetime
 
 import pandas as pd
 
-from fitness_dashboard.models.records import Activity
-from fitness_dashboard.storage import Storage
+from fitness_dashboard.store.records import Activity
+from fitness_dashboard.store.storage import Storage
 
 
 def test_a_date_far_in_the_future_can_be_loaded():

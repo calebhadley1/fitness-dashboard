@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import streamlit as st
 
-from fitness_dashboard.models.results import LastSync
+from fitness_dashboard.store.results import LastSync
 
 STALE_AFTER = timedelta(hours=36)
 

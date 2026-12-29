@@ -3,11 +3,12 @@
 import streamlit as st
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis import RecoveryHistory
+from fitness_dashboard.analysis.frames import Recovery
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.recovery import recovery_chart
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.metrics import RecoveryHistory
-from fitness_dashboard.models.frames import Frame, Recovery
+from fitness_dashboard.store.frames import Frame
 
 
 def show_recovery(recovery: RecoveryHistory, shown: Frame[Recovery], theme: Theme) -> None:

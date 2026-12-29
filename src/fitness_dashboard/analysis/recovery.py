@@ -4,7 +4,8 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from fitness_dashboard.models.frames import Daily, Frame, Recovery
+from fitness_dashboard.analysis.frames import Recovery
+from fitness_dashboard.store.frames import Daily, Frame
 
 
 class RecoveryHistory:

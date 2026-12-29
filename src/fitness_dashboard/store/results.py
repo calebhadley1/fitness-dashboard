@@ -1,11 +1,11 @@
-"""What a source returns, and what a sync did with it."""
+"""What a source returns, and how well it could be read."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import NamedTuple, Self
 
-from fitness_dashboard.models.records import Activity, DailyRecord
+from fitness_dashboard.store.records import Activity, DailyRecord
 
 ENOUGH_TO_EXPECT = 5  # A value can be missing from a few records without anything being wrong.
 
@@ -82,18 +82,6 @@ class KindReport:
                 if name not in self.seen
             ]
         return problems
-
-
-@dataclass(frozen=True)
-class SyncReport:
-    """What happened in one full sync."""
-
-    activities: KindReport
-    daily: Sequence[KindReport]
-
-    @property
-    def problems(self) -> list[str]:
-        return [problem for kind in (self.activities, *self.daily) for problem in kind.problems]
 
 
 class LastSync(NamedTuple):

@@ -5,10 +5,12 @@ from datetime import date
 
 import pandas as pd
 
-from fitness_dashboard.models.frames import Activities, Frame, PartHours
-from fitness_dashboard.models.plan import PlannedWeek
-from fitness_dashboard.models.sessions import PARTS, Part, PlannedSession, Training, WeekResult
+from fitness_dashboard.analysis.frames import PartHours
+from fitness_dashboard.analysis.matching import Training, WeekResult
+from fitness_dashboard.planning.plan import PlannedWeek
+from fitness_dashboard.planning.sessions import PARTS, Part, PlannedSession
 from fitness_dashboard.sports import CLASS_TYPES
+from fitness_dashboard.store.frames import Activities, Frame
 
 
 class WeekProgress:
