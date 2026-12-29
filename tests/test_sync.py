@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 import pytest
-from garmin_personal_api import HttpError
+from fake_garmin import FakeGarmin, activity
 
 from fitness_dashboard.analysis import TrainingHistory
 from fitness_dashboard.app import sync_all
@@ -9,68 +9,6 @@ from fitness_dashboard.garmin.source import PAGE, GarminSource
 from fitness_dashboard.store.storage import Storage
 
 TODAY = date(2030, 3, 15)
-
-
-def activity(id: int, day: str, type_key: str = "running") -> dict:
-    return {
-        "activityId": id,
-        "startTimeLocal": f"{day} 08:00:00",
-        "activityType": {"typeKey": type_key},
-        "duration": 3600.0,
-        "activityTrainingLoad": 100.0,
-    }
-
-
-class FakeGarmin:
-    def __init__(self, activities: list[dict]) -> None:
-        self.all = activities
-        self.ranges: list[tuple[date, date]] = []
-        self.hrv: int | None = 50
-        self.fail_after: int | None = None
-        self.unlisted: set[int] = set()  # Exist, but are missing from the search results.
-        self.bad_days: list = []
-        self.broken_checks: set[int] = set()
-
-    def search_activities(self, *, start, limit, start_date):
-        kept = [
-            a
-            for a in self.all
-            if not start_date or not a or a.get("startTimeLocal", "9") >= str(start_date)
-        ]
-        return kept[start : start + limit]
-
-    def get_activity(self, activity_id):
-        exists = activity_id in self.unlisted or any(
-            a.get("activityId") == activity_id for a in self.all
-        )
-        if activity_id in self.broken_checks or not exists:
-            status = 403 if activity_id in self.broken_checks else 404
-            raise HttpError(status_code=status, method="GET", url="", response_text="")
-        return {}
-
-    def get_daily_summaries(self, start_date, end_date):
-        if self.fail_after == len(self.ranges):
-            raise ConnectionError
-        self.ranges.append((start_date, end_date))
-        return {
-            "data": [
-                *self.bad_days,
-                {"calendarDate": str(end_date), "heartRate": {"restingValue": 48}},
-            ]
-        }
-
-    def get_daily_sleep_summaries(self, start_date, end_date):
-        return [{"calendarDate": str(end_date), "sleepTimeSeconds": 27000, "sleepScores": None}]
-
-    def get_daily_hrv_summaries(self, start_date, end_date):
-        if self.hrv is None:
-            return None
-        usual = {"balancedLow": 40, "balancedUpper": 60}
-        night = {"calendarDate": str(end_date), "lastNightAvg": self.hrv, "baseline": usual}
-        return {"hrvSummaries": [night]}
-
-    def get_daily_vo2_max(self, start_date, end_date):
-        return []
 
 
 def run(garmin: FakeGarmin, storage: Storage, today: date = TODAY, **kwargs) -> list[str]:
@@ -420,9 +358,18 @@ def test_fractions_of_a_second_do_not_break_reading():
     assert storage.activities()["started_at"].dt.hour.tolist() == [8, 8]
 
 
-@pytest.mark.parametrize("duration", [1e13, -1e13])
+@pytest.mark.parametrize("duration", [1e13, -1e13, -1])
 def test_an_impossible_number_is_counted_and_does_not_stop_the_calculations(duration):
     storage = Storage(":memory:")
     odd = {**activity(1, "2030-03-14"), "duration": duration}
     assert run(FakeGarmin([odd]), storage) == [unreadable(1, "activity")]
     assert TrainingHistory(storage.activities(), TODAY).hours_between(TODAY, TODAY) == 0
+
+
+def test_a_date_in_the_year_1_does_not_stop_the_next_sync():
+    garmin, storage = FakeGarmin([activity(1, "0001-01-01")]), Storage(":memory:")
+    garmin.bad_days = [{"calendarDate": "0001-01-01", "heartRate": {"restingValue": 48}}]
+    for _ in range(2):
+        problems = run(garmin, storage)
+    assert unreadable(1, "activity") in problems
+    assert storage.activities().empty
