@@ -6,6 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from fitness_dashboard import units
 from fitness_dashboard.models.sessions import (
     Part,
     PlannedSession,
@@ -98,8 +99,10 @@ class Plan(BaseModel):
                 planned = round(week.run * 60)
                 if needed > planned:
                     raise ValueError(
-                        f"week of {week.start}: a run of {week.longest_run_km:g} km takes about "
-                        f"{needed} min at your easy pace, but the week has {planned} min of running"
+                        f"week of {week.start}: a run of "
+                        f"{units.distance(week.longest_run_km)} takes about "
+                        f"{units.minutes(needed)} at your easy pace, "
+                        f"but the week has {units.minutes(planned)} of running"
                     )
         return self
 

@@ -1,6 +1,7 @@
 """Rules of AGENTS.md that neither Ruff nor Pyright can check."""
 
 import ast
+import re
 from pathlib import Path
 
 import fitness_dashboard
@@ -34,3 +35,22 @@ def test_a_plain_frame_is_found():
     assert plain_frames("def f(a: int, *, b: pd.DataFrame | None) -> int: ...") == [1]
     assert plain_frames("def f() -> 'pd.DataFrame': ...") == [1]
     assert plain_frames("def f(a: Frame[Daily]) -> int:\n    b: pd.DataFrame = g()") == []
+
+
+HAND_WRITTEN = re.compile(r"\}[\"']? ?(km|h|hours?|min|mi)\b")  # Like f"{hours:.2f} h".
+
+
+def test_times_and_distances_are_written_by_units():
+    found = [
+        f"{path.relative_to(SOURCE)}:{number}"
+        for path in [*SOURCE.glob("dashboard/**/*.py"), *SOURCE.glob("models/*.py")]
+        for number, line in enumerate(path.read_text().splitlines(), start=1)
+        if HAND_WRITTEN.search(line)
+    ]
+    assert not found, f"Use units.py, which adds the minutes and the miles: {found}"
+
+
+def test_a_hand_written_unit_is_found():
+    assert HAND_WRITTEN.search('f"{hours:.2f} h"')
+    assert HAND_WRITTEN.search('"{:.1f} km".format')
+    assert not HAND_WRITTEN.search('f"{units.hours(done)} planned"')

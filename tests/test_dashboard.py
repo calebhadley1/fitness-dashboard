@@ -122,9 +122,15 @@ def test_goals_compares_each_race_with_the_recent_training(storage):
     (parts,) = page.dataframe
     run, ride = NOW - timedelta(2), NOW - timedelta(80)
     assert parts.value.astype(object).where(parts.value.notna(), None).to_numpy().tolist() == [
-        ["Swim", "1.5 km", "Never recorded", None, ""],
-        ["Bike", "36 km", f"None. Last on {ride:%b} {ride.day}, {ride.year}", None, ""],
-        ["Run", "10 km", f"9.5 km, {run:%b} {run.day}", 95, "6:22 /km"],
+        ["Swim", "1.5 km (0.93 mi)", "Never recorded", None, ""],
+        ["Bike", "36 km (22.4 mi)", f"None. Last on {ride:%b} {ride.day}, {ride.year}", None, ""],
+        [
+            "Run",
+            "10 km (6.2 mi)",
+            f"9.5 km (5.9 mi), {run:%b} {run.day}",
+            95,
+            "6:22 /km (10:15 /mi)",
+        ],
     ]
     assert any("Runs straight after a ride, last 8 weeks: 0" in c.value for c in page.caption)
     assert any("`kind`" in c.value for c in page.caption)
@@ -150,11 +156,11 @@ def test_goals_shows_the_classes_for_hyrox(storage):
     page = open_page()
     assert not page.exception
     row = page.dataframe[0].value.iloc[0]
-    assert row["Race"] == "8 × 1 km"
+    assert row["Race"] == "8 × 1 km (0.6 mi)"
     assert row["Longest"] == "No distance recorded"
     assert any("Classes, last 8 weeks: 1," in c.value for c in page.caption)
     ran = NOW - timedelta(3)
-    fastest = f"Fastest 1 km from Garmin, last 8 weeks: 5:00, on {ran:%b} {ran.day}."
+    fastest = f"Fastest 1 km (0.6 mi) from Garmin, last 8 weeks: 5:00, on {ran:%b} {ran.day}."
     assert any(fastest in c.value for c in page.caption)
 
 
@@ -191,12 +197,12 @@ def test_goals_shows_the_season_for_each_part(storage):
     page = open_page()
     assert not page.exception
     weeks = page.dataframe[0].value
-    assert weeks["Planned"].to_list() == ["4.00 h"] * 3
-    assert weeks["Done"].to_list() == ["0.50 h", "", ""]
+    assert weeks["Planned"].to_list() == ["4 hours"] * 3
+    assert weeks["Done"].to_list() == ["30 min", "", ""]
     assert weeks["Status"].to_list() == ["This week", "Ahead", "Ahead"]
     page.segmented_control[0].set_value("Swim").run()
     assert not page.exception
-    assert page.dataframe[0].value["Done"].to_list() == ["0.00 h", "", ""]
+    assert page.dataframe[0].value["Done"].to_list() == ["0 min", "", ""]
 
 
 @pytest.mark.parametrize("plan_starts_in_weeks", [0, 30])  # The race is two weeks away.
@@ -211,7 +217,7 @@ def test_goals_shows_the_long_runs_before_a_half_marathon(storage, plan_starts_i
     page = open_page()
     assert not page.exception
     second = monday + timedelta(7)
-    expected = f"before the race week is 7 km, in the week of {second:%b} {second.day}."
+    expected = f"before the race week is 7 km (4.3 mi), in the week of {second:%b} {second.day}."
     assert any(expected in c.value for c in page.caption) == (plan_starts_in_weeks == 0)
     assert any("Fastest 10 km" in c.value and "none recorded" in c.value for c in page.caption)
 
@@ -271,7 +277,12 @@ def test_the_long_run_chart_says_what_was_run():
         }
     )
     pointer = long_run_chart(weeks, 21.1, LIGHT).layer[-1]
-    assert pointer.data["result"].to_list() == ["21.2", "None", "5.0 (this week)", "Ahead"]
+    assert pointer.data["result"].to_list() == [
+        "21.2 km (13.2 mi)",
+        "None",
+        "5 km (3.1 mi), this week",
+        "Ahead",
+    ]
 
 
 def test_this_week_opens_first_and_compares_plan_with_done(storage):
@@ -289,20 +300,20 @@ def test_this_week_opens_first_and_compares_plan_with_done(storage):
     page = AppTest.from_file(str(Path(main.__file__)), default_timeout=30).run()
     assert not page.exception
     assert page.title[0].value == "This week"
-    assert page.metric[0].value == "2.5 of 4 h"  # The second hour of strength is extra.
-    assert page.metric[2].value == "5.0 km"
+    assert page.metric[0].value == "2 hours 28 min"  # The second hour of strength is extra.
+    assert page.metric[2].value == "5 km (3.1 mi)"
     week, coming = page.dataframe
     assert week.value[["Sport", "Left"]].to_numpy().tolist() == [
-        ["Swim", "1.00 h"],
+        ["Swim", "1 hour"],
         ["Run", "Done"],
         ["Strength", "Done"],
-        ["Class", "0.50 h"],
+        ["Class", "30 min"],
     ]
     assert coming.value["Note"].to_list() == ["Note 2", "Note 3", "Note 4"]
     captions = " ".join(c.value for c in page.caption)
     assert "Base, week 2 of 6 · Note 1" in captions
-    assert "Limit for your next run: 5.5 km" in captions
-    assert "Not in the plan: pilates 1.0 h" in captions
+    assert "Limit for your next run: 5.5 km (3.4 mi)" in captions
+    assert "Not in the plan: pilates 1 hour" in captions
     assert "Made-up rule." in page.markdown[0].value
 
 
@@ -327,7 +338,7 @@ def test_this_week_shows_today_and_the_weeks_sessions(storage):
     assert not page.exception
     assert page.subheader[0].value == f"Today, {today:%A}"
     assert page.info[0].value == "Race day: Tri"
-    assert [m.value for m in page.markdown[:2]] == ["**Drills**, 60 min", "Made-up steps"]
+    assert [m.value for m in page.markdown[:2]] == ["**Drills**, 1 hour", "Made-up steps"]
     sessions = page.table[0].value.set_index("Session")
     assert sessions.loc["Drills", "Result"] == "Done, 50 min"
     assert len(sessions) == 4
@@ -354,7 +365,7 @@ def test_this_week_warns_when_todays_run_is_above_the_limit(storage):
     )
     page = open_page(THIS_WEEK)
     assert not page.exception
-    assert "above your limit of 5.5 km" in page.warning[0].value
+    assert "above your limit of 5.5 km (3.4 mi)" in page.warning[0].value
 
 
 def test_this_week_still_works_with_broken_races(storage):
@@ -364,7 +375,7 @@ def test_this_week_still_works_with_broken_races(storage):
     page = open_page(THIS_WEEK)
     assert not page.exception
     assert "races.toml" in page.error[0].value
-    assert page.metric[0].value == "0.0 of 4 h"
+    assert page.metric[0].value == "0 min"
 
 
 def test_this_week_calls_an_empty_day_a_rest_day(storage):

@@ -5,7 +5,8 @@ from collections.abc import Sequence
 import altair as alt
 import pandas as pd
 
-from fitness_dashboard.dashboard.charts.common import AnyChart, week_edges
+from fitness_dashboard import units
+from fitness_dashboard.dashboard.charts.common import HOUR_LABELS, AnyChart, week_edges
 from fitness_dashboard.dashboard.theme import Theme
 from fitness_dashboard.models.frames import Frame, SeasonWeeks
 from fitness_dashboard.models.races import Race
@@ -23,7 +24,7 @@ def season_chart(weeks: Frame[SeasonWeeks], races: Sequence[Race], theme: Theme)
     # Only as high as the bars, so that no grid line runs through a race's name.
     step = next((s for s in (0.25, 0.5, 1, 2, 5, 10) if highest / s <= 6), 50)
     ticks = [step * n for n in range(int(highest / step) + 1)]
-    y = alt.Y("hours:Q", title="Hours", axis=alt.Axis(values=ticks))
+    y = alt.Y("hours:Q", title="Time", axis=alt.Axis(values=ticks, labelExpr=HOUR_LABELS))
     return alt.layer(
         *_races(inside, first + (last - first) / 3, highest, theme),
         _bars(weeks, theme).encode(
@@ -63,11 +64,14 @@ def _pointer(weeks: Frame[SeasonWeeks], highest: float) -> alt.Chart:
     """Shows a week's values. As high as the chart, so a week without hours has them too."""
     left, right = week_edges(weeks[SeasonWeeks.week])
     done = [
-        status if pd.isna(hours) else f"{hours:.2f} ({status.lower()})"
+        status if pd.isna(hours) else f"{units.hours(hours)} ({status.lower()})"
         for hours, status in zip(weeks[SeasonWeeks.done], weeks[SeasonWeeks.status], strict=True)
     ]
+    plan = weeks[SeasonWeeks.planned].map(units.hours)
     return (
-        alt.Chart(weeks.assign(left=left, right=right, bottom=0, top=highest, result=done))
+        alt.Chart(
+            weeks.assign(left=left, right=right, bottom=0, top=highest, result=done, plan=plan)
+        )
         .mark_rect(opacity=0)
         .encode(
             x="left:T",
@@ -77,7 +81,7 @@ def _pointer(weeks: Frame[SeasonWeeks], highest: float) -> alt.Chart:
             tooltip=[
                 alt.Tooltip("week:T", title="Week of", format="%b %d, %Y"),
                 alt.Tooltip("phase:N", title="Phase"),
-                alt.Tooltip("planned:Q", title="Planned hours", format=".2f"),
+                alt.Tooltip("plan:N", title="Planned"),
                 alt.Tooltip("result:N", title="Done of the plan"),
                 alt.Tooltip("note:N", title="Note"),
             ],

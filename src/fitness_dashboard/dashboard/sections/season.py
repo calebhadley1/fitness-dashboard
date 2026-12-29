@@ -6,6 +6,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.season import season_chart
 from fitness_dashboard.dashboard.theme import Theme
@@ -39,8 +40,8 @@ def _numbers(weeks: Frame[SeasonWeeks]) -> None:
         {
             "Week of": weeks[SeasonWeeks.week].dt.strftime("%Y-%m-%d"),
             "Phase": weeks[SeasonWeeks.phase],
-            "Planned": weeks[SeasonWeeks.planned].map("{:.2f} h".format),
-            "Done": done.map("{:.2f} h".format).where(done.notna(), ""),
+            "Planned": weeks[SeasonWeeks.planned].map(units.hours),
+            "Done": ["" if pd.isna(hours) else units.hours(hours) for hours in done],
             "Status": weeks[SeasonWeeks.status],
             "Note": weeks[SeasonWeeks.note],
         }

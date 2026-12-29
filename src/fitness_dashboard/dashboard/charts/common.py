@@ -4,8 +4,16 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.dashboard.theme import Theme
 from fitness_dashboard.models.frames import Frame, Recovery, RollingLoad
+
+# Vega expressions for the labels of an axis in hours or km. The words match `units`, but shorter.
+HOUR_LABELS = (
+    "(datum.value && datum.value < 1 ? '' : floor(datum.value) + ' h ')"
+    " + (datum.value % 1 ? round(datum.value % 1 * 60) + ' min' : '')"
+)
+KM_LABELS = f"datum.value + ' km (' + format(datum.value / {units.KM_PER_MILE}, '.1~f') + ' mi)'"
 
 type AnyChart = alt.Chart | alt.LayerChart | alt.FacetChart
 
@@ -28,21 +36,31 @@ def show(chart: AnyChart, theme: Theme, height: int) -> None:
 
 
 def hover(
-    data: Frame[Recovery] | Frame[RollingLoad], columns: dict[str, str], theme: Theme, fmt: str
+    data: Frame[Recovery] | Frame[RollingLoad],
+    columns: dict[str, str],
+    theme: Theme,
+    fmt: str,
+    time: str | None = None,
 ) -> alt.Chart:
     """A vertical line that follows the pointer and shows that day's values.
 
-    `columns` holds each value's column and what to call it.
+    `columns` holds each value's column and what to call it. `time` names one in hours.
     """
     near = alt.selection_point(nearest=True, on="pointerover", fields=["day"], empty=False)
+    written = data.assign(time=data[time].map(units.hours, na_action="ignore")) if time else data
+    tooltips = [
+        alt.Tooltip("time:N", title=name)
+        if column == time
+        else alt.Tooltip(f"{column}:Q", title=name, format=fmt)
+        for column, name in columns.items()
+    ]
     return (
-        alt.Chart(data)
+        alt.Chart(written)
         .mark_rule(color=theme.muted)
         .encode(
             x="day:T",
             opacity=alt.condition(near, alt.value(0.6), alt.value(0)),
-            tooltip=[alt.Tooltip("day:T", title="Day", format="%b %d, %Y")]
-            + [alt.Tooltip(f"{c}:Q", title=name, format=fmt) for c, name in columns.items()],
+            tooltip=[alt.Tooltip("day:T", title="Day", format="%b %d, %Y"), *tooltips],
         )
         .add_params(near)
     )

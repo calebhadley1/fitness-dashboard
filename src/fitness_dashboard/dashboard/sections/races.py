@@ -6,6 +6,7 @@ from typing import Literal
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.long_run import long_run_chart
 from fitness_dashboard.dashboard.theme import Theme
@@ -60,13 +61,13 @@ def _training(race: Race, preparation: RacePreparation) -> None:
 
 def _fastest(preparation: RacePreparation, km: Literal[1, 10]) -> None:
     fastest = preparation.fastest_run(km)
-    label = f"Fastest {km} km from Garmin, last {WEEKS} weeks"
+    label = f"Fastest {units.distance(km)} from Garmin, last {WEEKS} weeks"
     if fastest is None:
         st.caption(f"{label}: none recorded")
         return
-    average = "" if km == 1 else f", {_pace('Run', km, fastest.seconds)}"
+    average = "" if km == 1 else f", {units.pace(fastest.seconds / km)}"
     st.caption(
-        f"{label}: {_time(fastest.seconds)}{average}, on {fastest.day:%b} {fastest.day.day}. "
+        f"{label}: {units.clock(fastest.seconds)}{average}, on {fastest.day:%b} {fastest.day.day}. "
         "It can be part of an easy run, so it is not a test of your fitness."
     )
 
@@ -81,8 +82,8 @@ def _long_runs(race: Race, season: SeasonProgress, theme: Theme) -> None:
         longest = before.loc[before[LongRuns.planned_km].idxmax()]
         week = longest["week"]
         st.caption(
-            f"The longest run planned before the race week is {longest['planned_km']:g} km, "
-            f"in the week of {week:%b} {week.day}."
+            "The longest run planned before the race week is "
+            f"{units.distance(longest['planned_km'])}, in the week of {week:%b} {week.day}."
         )
 
 
@@ -102,10 +103,10 @@ def _parts(race: Race, preparation: RacePreparation) -> None:
         rows.append(
             {
                 "Sport": sport,
-                "Race": "8 × 1 km" if eight_runs else f"{race_km:g} km",
+                "Race": f"8 × {units.distance(1)}" if eight_runs else _distance(sport, race_km),
                 "Longest": _nothing(last_day, preparation.since)
                 if pd.isna(longest_km)
-                else f"{_km(sport, longest_km)}, {day:%b} {day.day}",
+                else f"{_distance(sport, longest_km)}, {day:%b} {day.day}",
                 # Rounded down, so that 100% is the whole distance.
                 "Share of distance": None
                 if pd.isna(longest_km)
@@ -125,8 +126,8 @@ def _nothing(last_day: pd.Timestamp, since: date) -> str:
     return f"None. Last on {last_day:%b} {last_day.day}, {last_day.year}"
 
 
-def _km(sport: str, km: float) -> str:
-    return f"{km:.2f} km" if sport == "Swim" else f"{km:.1f} km"
+def _distance(sport: str, km: float) -> str:
+    return units.distance(km, digits=2 if sport == "Swim" else 1)
 
 
 def _pace(sport: str, km: float, seconds: float) -> str:
@@ -134,11 +135,7 @@ def _pace(sport: str, km: float, seconds: float) -> str:
     if pd.isna(km) or pd.isna(seconds) or seconds <= 0:
         return ""
     if sport == "Bike":
-        return f"{km / (seconds / 3600):.1f} km/h"
-    per, unit = (10, "100 m") if sport == "Swim" else (1, "km")
-    return f"{_time(seconds / km / per)} /{unit}"
-
-
-def _time(seconds: float) -> str:
-    minutes, rest = divmod(round(seconds), 60)
-    return f"{minutes}:{rest:02d}"
+        return units.speed(km / (seconds / 3600))
+    if sport == "Swim":
+        return f"{units.clock(seconds / km / 10)} /100 m"
+    return units.pace(seconds / km)

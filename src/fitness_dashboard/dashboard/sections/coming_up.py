@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.models.plan import PlannedWeek
 
 
@@ -13,8 +14,8 @@ def show_coming_up(weeks: list[PlannedWeek]) -> None:
     table = pd.DataFrame(
         {
             "Week of": [f"{week.start:%b} {week.start.day}" for week in weeks],
-            "Planned": [f"{week.total:g} h" for week in weeks],
-            "Longest run": [f"{week.longest_run_km:g} km" for week in weeks],
+            "Planned": [units.hours(week.total) for week in weeks],
+            "Longest run": [units.distance(week.longest_run_km) for week in weeks],
             "Note": [week.note for week in weeks],
         }
     )
