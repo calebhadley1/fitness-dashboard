@@ -33,7 +33,10 @@ def _none_if_odd(value: Any, check: ValidatorFunctionWrapHandler, info: Validati
         return None
 
 
-Number = Annotated[Annotated[float, Field(allow_inf_nan=False)] | None, WrapValidator(_none_if_odd)]
+# Far above any real value. Much larger ones overflow when a duration is added to a date.
+LIMIT = 1e9
+Finite = Annotated[float, Field(allow_inf_nan=False, ge=-LIMIT, le=LIMIT)]
+Number = Annotated[Finite | None, WrapValidator(_none_if_odd)]
 Text = Annotated[str | None, WrapValidator(_none_if_odd)]
 
 

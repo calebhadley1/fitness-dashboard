@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import pytest
 from garmin_personal_api import HttpError
 
+from fitness_dashboard.analysis import TrainingHistory
 from fitness_dashboard.app import sync_all
 from fitness_dashboard.garmin.source import PAGE, GarminSource
 from fitness_dashboard.store.storage import Storage
@@ -417,3 +418,11 @@ def test_fractions_of_a_second_do_not_break_reading():
     odd = {**activity(2, "2030-03-13"), "startTimeLocal": "2030-03-13 08:00:00.5"}
     run(FakeGarmin([activity(1, "2030-03-12"), odd]), storage)
     assert storage.activities()["started_at"].dt.hour.tolist() == [8, 8]
+
+
+@pytest.mark.parametrize("duration", [1e13, -1e13])
+def test_an_impossible_number_is_counted_and_does_not_stop_the_calculations(duration):
+    storage = Storage(":memory:")
+    odd = {**activity(1, "2030-03-14"), "duration": duration}
+    assert run(FakeGarmin([odd]), storage) == [unreadable(1, "activity")]
+    assert TrainingHistory(storage.activities(), TODAY).hours_between(TODAY, TODAY) == 0
