@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.models.frames import Frame, SportBalance
 
 
@@ -11,8 +12,8 @@ def show_balance(balance: Frame[SportBalance]) -> None:
     table = pd.DataFrame(
         {
             "Sport": balance[SportBalance.sport],
-            "Last 7 days": balance[SportBalance.last_7].map("{:.1f} h".format),
-            "Weekly average, 4 weeks": balance[SportBalance.weekly_avg].map("{:.1f} h".format),
+            "Last 7 days": balance[SportBalance.last_7].map(units.hours),
+            "Weekly average, 4 weeks": balance[SportBalance.weekly_avg].map(units.hours),
             "Last session": balance[SportBalance.days_since].map(_days_ago),
         }
     )

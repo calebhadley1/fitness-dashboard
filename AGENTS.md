@@ -49,6 +49,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 - Missing is not zero. A day the watch wasn't worn is a gap in a line and is left out of averages.
 - Say where a number comes from. Never present our own calculation as Garmin's, or an estimate as a fact.
 - Training advice must rest on a note in `knowledge/`. Follow the rules in its README when you add or change one.
+- Write times and distances with `units.py`: "1 hour 30 min" instead of "1.5 h", and miles beside kilometers, like "5 km (3.1 mi)". Charts share the axis labels in `charts/common.py`.
 - Show what happened before judging it. Low load can be a planned off-season. Don't make medical or injury claims.
 - Days and weeks use the activity's local time. Weeks start on Monday.
 - Before relying on a Garmin field, check that real records have it, then describe only its name and type in code and PRs.

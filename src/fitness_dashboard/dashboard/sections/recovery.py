@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.dashboard.charts.common import show
 from fitness_dashboard.dashboard.charts.recovery import recovery_chart
 from fitness_dashboard.dashboard.theme import Theme
@@ -18,19 +19,20 @@ def show_recovery(recovery: RecoveryHistory, shown: Frame[Recovery], theme: Them
 
 def _tiles(recovery: RecoveryHistory) -> None:
     tiles = [
-        ("HRV", Recovery.hrv, "ms", 0, "normal"),
-        ("Resting heart rate", Recovery.resting_hr, "bpm", 0, "inverse"),
-        ("Sleep", Recovery.sleep_h, "h", 1, "normal"),
+        ("HRV", Recovery.hrv, "{:.0f} ms".format, "normal"),
+        ("Resting heart rate", Recovery.resting_hr, "{:.0f} bpm".format, "inverse"),
+        ("Sleep", Recovery.sleep_h, units.hours, "normal"),
     ]
-    for tile, (label, column, unit, digits, color) in zip(st.columns(3), tiles, strict=True):
+    for tile, (label, column, written, color) in zip(st.columns(3), tiles, strict=True):
         week = recovery.average(column, 7)
         month = recovery.average(column, 28)
-        change = None if week is None or month is None else round(week - month, digits)
+        change = 0 if week is None or month is None else week - month
+        size = written(abs(change))
         tile.metric(
             f"{label}, 7-day average",
-            "Not enough data" if week is None else f"{week:.{digits}f} {unit}",
-            # Zero would otherwise show as an improvement, or as "-0".
-            f"{change:+.{digits}f} {unit} vs 28-day" if change else None,
+            "Not enough data" if week is None else written(week),
+            # A change that rounds to zero would otherwise show as an improvement.
+            f"{'-' if change < 0 else '+'}{size} vs 28-day" if size != written(0) else None,
             delta_color=color,  # pyright: ignore[reportArgumentType]
             border=True,
         )
@@ -40,7 +42,7 @@ def _charts(shown: Frame[Recovery], theme: Theme) -> None:
     charts = [
         (Recovery.hrv, "HRV (ms)", "HRV (ms)", "Shaded: your usual range, from Garmin."),
         (Recovery.resting_hr, "Beats per minute", "Resting HR", "Resting heart rate."),
-        (Recovery.sleep_h, "Hours", "Sleep (h)", "Sleep per night."),
+        (Recovery.sleep_h, "Time asleep", "Sleep", "Sleep per night."),
     ]
     for tile, (column, axis_title, label, note) in zip(st.columns(3), charts, strict=True):
         with tile:

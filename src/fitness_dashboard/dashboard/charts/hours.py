@@ -3,6 +3,8 @@
 import altair as alt
 import pandas as pd
 
+from fitness_dashboard import units
+from fitness_dashboard.dashboard.charts.common import HOUR_LABELS
 from fitness_dashboard.dashboard.theme import Theme
 from fitness_dashboard.models.frames import Frame, WeeklyHours
 from fitness_dashboard.sports import SPORTS
@@ -22,6 +24,7 @@ def hours_chart(hours: Frame[WeeklyHours], theme: Theme) -> alt.Chart:
     half = pd.Timedelta(days=2.9)
     data["left"], data["right"] = data[WeeklyHours.week] - half, data[WeeklyHours.week] + half
     data = data.sort_values("sport", key=lambda sports: sports.map(SPORTS.index))
+    data["time"] = data[WeeklyHours.hours].map(units.hours)
     data["top"] = data.groupby("week")["hours"].cumsum()
     data["bottom"] = data["top"] - data[WeeklyHours.hours]
     return (
@@ -39,13 +42,13 @@ def hours_chart(hours: Frame[WeeklyHours], theme: Theme) -> alt.Chart:
                 ]
             ),
             x2="right:T",
-            y=alt.Y("top:Q", title="Hours", axis=alt.Axis(tickCount=5)),
+            y=alt.Y("top:Q", title="Time", axis=alt.Axis(tickCount=5, labelExpr=HOUR_LABELS)),
             y2="bottom:Q",
             color=alt.Color("sport:N").scale(domain=SPORTS, range=theme.sports),
             tooltip=[
                 alt.Tooltip("week:T", title="Week of", format="%b %d, %Y"),
                 alt.Tooltip("sport:N", title="Sport"),
-                alt.Tooltip("hours:Q", title="Hours", format=".1f"),
+                alt.Tooltip("time:N", title="Time"),
             ],
         )
     )

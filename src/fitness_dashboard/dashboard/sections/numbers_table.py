@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.models.frames import Frame, Recovery, RollingLoad, WeeklyHours
 from fitness_dashboard.sports import SPORTS
 
@@ -15,10 +16,11 @@ def show_numbers(
             index=WeeklyHours.week, columns=WeeklyHours.sport, values=WeeklyHours.hours
         )[SPORTS]
         table.index = pd.DatetimeIndex(table.index).strftime("%Y-%m-%d")
-        st.caption("Hours per week")
-        st.dataframe(table.iloc[::-1].round(1))
+        st.caption("Time per week")
+        st.dataframe(table.iloc[::-1].map(units.hours))
         st.caption("Load and recovery per day")
         health = [Recovery.day, Recovery.hrv, Recovery.resting_hr, Recovery.sleep_h]
         days = load.merge(shown[health], on=RollingLoad.day, how="left")
         days["day"] = days["day"].dt.strftime("%Y-%m-%d")
-        st.dataframe(days.iloc[::-1].round(1), hide_index=True)
+        sleep = days.pop("sleep_h").map(units.hours, na_action="ignore")
+        st.dataframe(days.round(1).assign(sleep=sleep).iloc[::-1], hide_index=True)

@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from fitness_dashboard import units
 from fitness_dashboard.models.races import Race
 from fitness_dashboard.models.sessions import PlannedSession, SessionResult, WeekResult
 
@@ -27,7 +28,7 @@ def show_today(
                 st.caption(_outcome(result, today, synced_on))
             elif run_limit_km is not None and (result.planned.run_km or 0) > run_limit_km:
                 st.warning(
-                    f"This is above your limit of {run_limit_km:.1f} km, "
+                    f"This is above your limit of {units.distance(run_limit_km)}, "
                     "10% more than your longest run of the last 30 days."
                 )
 
@@ -46,18 +47,20 @@ def show_sessions(week: WeekResult, today: date, synced_on: date) -> None:
     )
     st.table(table, hide_index=True)
     st.caption(
-        "A session counts as done with at least half its minutes, on any day of the week. "
-        "The hours above show what was left out."
+        "A session counts as done with at least half its time, on any day of the week. "
+        "The times above show what was left out."
     )
     for label, trainings in (("Beside the sessions", week.extra), ("Race day", week.race)):
         if trainings:
-            listed = "; ".join(f"{t.part} on {t.day:%a}, {t.minutes:.0f} min" for t in trainings)
+            listed = "; ".join(
+                f"{t.part} on {t.day:%a}, {units.minutes(t.minutes)}" for t in trainings
+            )
             st.caption(f"{label}: {listed}")
 
 
 def _length(session: PlannedSession) -> str:
-    distance = "" if session.run_km is None else f", up to {session.run_km:g} km"
-    return f"{session.minutes} min{distance}"
+    distance = "" if session.run_km is None else f", up to {units.distance(session.run_km)}"
+    return f"{units.minutes(session.minutes)}{distance}"
 
 
 def _outcome(result: SessionResult, today: date, synced_on: date) -> str:
@@ -65,4 +68,4 @@ def _outcome(result: SessionResult, today: date, synced_on: date) -> str:
     if result.done is None:
         return status
     moved = "" if result.done.day == result.planned.day else f" on {result.done.day:%a}"
-    return f"{status}{moved}, {result.done.minutes:.0f} min"
+    return f"{status}{moved}, {units.minutes(result.done.minutes)}"

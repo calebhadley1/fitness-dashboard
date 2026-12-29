@@ -154,7 +154,9 @@ def test_a_longest_run_must_fit_the_hours(tmp_path):
     path.write_text(
         f'easy_run_min_per_km=6\n[[phase]]\nname="Base"\nweeks=[{week}]\nsessions=[{GOOD}]\n'
     )
-    with pytest.raises(ConfigError, match="2030-03-11: a run of 11 km takes about 65 min"):
+    with pytest.raises(
+        ConfigError, match=r"2030-03-11: a run of 11 km \(6.8 mi\) takes about 1 hour 5 min"
+    ):
         load_plan(path)
 
 

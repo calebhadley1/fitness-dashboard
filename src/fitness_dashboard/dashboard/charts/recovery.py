@@ -2,7 +2,7 @@
 
 import altair as alt
 
-from fitness_dashboard.dashboard.charts.common import AnyChart, hover
+from fitness_dashboard.dashboard.charts.common import HOUR_LABELS, AnyChart, hover
 from fitness_dashboard.dashboard.theme import Theme
 from fitness_dashboard.models.frames import Frame, Recovery
 
@@ -17,7 +17,9 @@ def recovery_chart(
 ) -> AnyChart:
     """`band` shades the usual HRV range behind the line."""
     x = alt.X("day:T", title=None, axis=alt.Axis(grid=False, format="%b %d", tickCount=5))
-    y = alt.Y(f"{column}:Q", title=axis_title, axis=alt.Axis(tickCount=4)).scale(zero=False)
+    time = column == Recovery.sleep_h
+    axis = alt.Axis(tickCount=4, labelExpr=HOUR_LABELS) if time else alt.Axis(tickCount=4)
+    y = alt.Y(f"{column}:Q", title=axis_title, axis=axis).scale(zero=False)
     base = alt.Chart(daily)
     blue = theme.sports[0]
     # The dots keep a day visible when the days around it have no value.
@@ -34,4 +36,6 @@ def recovery_chart(
             )
         )
         columns |= {Recovery.hrv_low: "Usual low", Recovery.hrv_high: "Usual high"}
-    return alt.layer(*layers, line, hover(daily, columns, theme, ".1f"))
+    return alt.layer(
+        *layers, line, hover(daily, columns, theme, ".1f", time=column if time else None)
+    )
