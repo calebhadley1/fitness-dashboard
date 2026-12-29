@@ -47,6 +47,8 @@ def test_an_estimated_date_gives_a_rough_countdown():
 
 
 def test_a_course_can_differ_from_the_usual_distance():
+    half = {"name": "A", "date": TODAY, "kind": "half marathon"}
+    assert Race.model_validate(half).distances == {"Run": 21.1}
     race = {"name": "A", "date": TODAY, "kind": "triathlon"}
     assert Race.model_validate(race).distances == {"Swim": 1.5, "Bike": 40, "Run": 10}
     shorter = Race.model_validate({**race, "distances_km": {"Bike": 35}})

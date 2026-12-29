@@ -1,3 +1,4 @@
+import shutil
 from datetime import UTC, date, datetime
 from io import BytesIO
 from pathlib import Path
@@ -54,6 +55,14 @@ def test_a_workout_can_be_read_back(tmp_path):
     assert end["duration_type"] == "open"
 
 
+@pytest.mark.parametrize(("times", "repeats"), [(1, []), (2, [2])])
+def test_two_times_is_already_a_repeat(tmp_path, times, repeats):
+    steps = (WorkoutStep(name="Hard", length="1 min", times=times),)
+    path = WorkoutExport([session("Run", steps)], NOW).write(tmp_path)[0]
+    written = read(path)["workout_step_mesgs"]
+    assert [step["repeat_steps"] for step in written if "repeat_steps" in step] == repeats
+
+
 def test_a_swim_is_measured_in_meters(tmp_path):
     steps = (WorkoutStep(name="Drills", length="50 m", times=8),)
     [path] = WorkoutExport([session("Swim", steps)], NOW).write(tmp_path)
@@ -98,13 +107,9 @@ def test_only_a_sport_has_a_workout():
 
 
 @pytest.fixture
-def exported(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli, "setup_logging", lambda: None)
-    monkeypatch.setattr(config, "DATA", tmp_path / "data")
-    monkeypatch.setattr(config, "WORKOUTS", tmp_path / "data" / "workouts")
-    example = config.ROOT / "plan.example.toml"
-    monkeypatch.setattr(config.load_plan, "__defaults__", (example,))
-    return tmp_path / "data" / "workouts"
+def exported(tmp_path):
+    shutil.copy(config.ROOT / "plan.example.toml", tmp_path / "plan.toml")
+    return config.WORKOUTS
 
 
 def test_the_command_writes_the_files_of_a_week(exported):

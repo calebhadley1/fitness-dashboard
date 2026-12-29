@@ -1,12 +1,12 @@
-from datetime import date
+from datetime import date, timedelta
 
-import pandas as pd
 import pytest
+from tables import activities
 
 from fitness_dashboard.analysis import TrainingHistory
+from fitness_dashboard.analysis.matching import Training, WeekResult
 from fitness_dashboard.config import ROOT, ConfigError, load_plan
-from fitness_dashboard.planning.sessions import WEEKDAYS, Session, size
-from fitness_dashboard.sports import sport_of
+from fitness_dashboard.planning.sessions import WEEKDAYS, PlannedSession, Session, size
 
 MONDAY = date(2030, 3, 11)
 SESSIONS = [
@@ -54,16 +54,13 @@ def test_the_example_fills_every_hour():
 
 
 def results(*rows: tuple[str, str, float | None], race_days=()):
-    data = pd.DataFrame(rows, columns=["started_at", "type", "duration_s"])
-    data = data.assign(
-        started_at=pd.to_datetime(data["started_at"]),
-        sport=data["type"].map(sport_of),
-        duration_s=data["duration_s"].astype("float64"),
-        is_parent=pd.Series(False, index=data.index, dtype=bool),
-    )
     plan = load_plan(ROOT / "plan.example.toml")
     week = plan.weeks[1]  # From Monday, February 8, 2027.
-    return TrainingHistory(data, week.start).week(week).sessions(plan.sessions(week), race_days)
+    return (
+        TrainingHistory(activities(*rows), week.start)
+        .week(week)
+        .sessions(plan.sessions(week), race_days)
+    )
 
 
 def statuses(result, today=date(2027, 2, 11), synced_on=None):
@@ -181,8 +178,51 @@ def test_a_mistake_in_the_sessions_is_explained(tmp_path, sessions, problem):
     if problem is None:
         with pytest.raises(ConfigError, match="easy_run_min_per_km"):
             load_plan(path)
-        path.write_text("easy_run_min_per_km = 6\n" + text)
+        path.write_text("easy_run_min_per_km = 10\n" + text)  # Fills the whole hour.
         assert len(load_plan(path).phase[0].sessions) == 2
         return
     with pytest.raises(ConfigError, match=problem):
         load_plan(path)
+
+
+@pytest.mark.parametrize(("minutes", "status"), [(30, "Done"), (29, "Partly done")])
+def test_half_the_time_is_enough(minutes, status):
+    result = match([(0, 60)], [(0, minutes)])
+    assert result.sessions[0].status(MONDAY, MONDAY) == status
+
+
+@pytest.mark.parametrize(
+    ("planned", "done", "matched"),
+    [
+        # Twice as long is still the session of that day. More is likely the other one, moved.
+        ([(0, 60), (2, 120)], (0, 120), 0),
+        ([(0, 60), (2, 120)], (0, 121), 2),
+        # The nearest day, then the closest length.
+        ([(0, 60), (3, 60)], (2, 60), 3),
+        ([(0, 40), (4, 60)], (2, 58), 4),
+        ([(0, 60), (4, 40)], (2, 58), 0),
+        # On another day, half as long still counts as moved. Less fits a nearer length better.
+        ([(0, 120), (4, 50)], (1, 60), 0),
+        ([(0, 122), (4, 50)], (1, 60), 4),
+    ],
+)
+def test_training_goes_to_the_nearest_day_and_length(planned, done, matched):
+    result = match(planned, [done])
+    assert [s.planned.day.weekday() for s in result.sessions if s.done] == [matched]
+
+
+def match(planned: list[tuple[int, int]], done: list[tuple[int, int]]) -> WeekResult:
+    """Runs, each with its weekday and minutes."""
+    return WeekResult.match(
+        [PlannedSession(MONDAY + timedelta(d), "Run", "Run", m, None, "") for d, m in planned],
+        [Training("Run", MONDAY + timedelta(d), m) for d, m in done],
+    )
+
+
+@pytest.mark.parametrize(("hours", "names"), [(50 / 60, ["A", "B"]), (49 / 60, ["A"])])
+def test_a_session_needs_5_minutes(hours, names):
+    sessions = [
+        Session(day="Mon", name="A", part="Swim", share=0.9),
+        Session(day="Tue", name="B", part="Swim", share=0.1),
+    ]
+    assert [s.name for s in size(sessions, MONDAY, {"Swim": hours}, 0, 6)] == names

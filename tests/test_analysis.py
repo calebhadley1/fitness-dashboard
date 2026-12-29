@@ -2,6 +2,7 @@ from datetime import date
 
 import pandas as pd
 import pytest
+from tables import activities, daily
 
 from fitness_dashboard.analysis import (
     RacePreparation,
@@ -13,24 +14,17 @@ from fitness_dashboard.analysis import (
 from fitness_dashboard.planning.plan import Plan, PlannedWeek
 from fitness_dashboard.planning.sessions import Part
 from fitness_dashboard.sports import sport_of
-from fitness_dashboard.store.frames import Daily, Frame
+from fitness_dashboard.store.frames import Activities, Daily, Frame
+from fitness_dashboard.store.records import Hrv
 
 TODAY = date(2030, 3, 15)  # a Friday
 
 
-def frame(*rows: tuple[str, str, float, float]) -> pd.DataFrame:
-    data = pd.DataFrame(rows, columns=["started_at", "sport", "duration_s", "training_load"])
-    return data.assign(
-        started_at=pd.to_datetime(data["started_at"]),
-        is_parent=pd.Series(False, index=data.index, dtype=bool),
-    )
-
-
-ACTIVITIES = frame(
-    ("2030-03-10 23:30", "Run", 3600, 80),  # Sunday: the week before
-    ("2030-03-11 06:00", "Run", 1800, 40),  # Monday: this week
-    ("2030-03-15 06:00", "Strength", 3600, 60),
-    ("2030-02-20 06:00", "Bike", 7200, 100),
+ACTIVITIES = activities(
+    ("2030-03-10 23:30", "running", 3600, None, 80),  # Sunday: the week before
+    ("2030-03-11 06:00", "running", 1800, None, 40),  # Monday: this week
+    ("2030-03-15 06:00", "strength_training", 3600, None, 60),
+    ("2030-02-20 06:00", "road_biking", 7200, None, 100),
 )
 
 
@@ -45,14 +39,14 @@ def test_weekly_hours_split_on_monday_and_fill_gaps():
 
 
 def test_a_triathlon_is_counted_once_with_or_without_its_legs():
-    race = frame(
-        ("2030-03-15 08:00", "Other", 7200, 200),  # The whole race
-        ("2030-03-15 08:00", "Swim", 1800, 50),
-        ("2030-03-15 08:30", "Run", 5400, 150),
-        ("2030-03-15 18:00", "Run", 600, 10),  # A separate jog that evening
-    ).assign(is_parent=[True, False, False, False])
-    for activities in (race, race.iloc[[0, 3]]):
-        hours = TrainingHistory(activities, TODAY).weekly_hours(1)["hours"]
+    race = [
+        ("2030-03-15 08:00", "multi_sport", 7200, None, 200, {"isParent": True}),  # The whole race
+        ("2030-03-15 08:00", "lap_swimming", 1800, None, 50),
+        ("2030-03-15 08:30", "running", 5400, None, 150),
+        ("2030-03-15 18:00", "running", 600, None, 10),  # A separate jog that evening
+    ]
+    for rows in (race, [race[0], race[3]]):
+        hours = TrainingHistory(activities(*rows), TODAY).weekly_hours(1)["hours"]
         assert hours.sum() * 3600 == pytest.approx(7800)
 
 
@@ -72,27 +66,29 @@ def test_balance_reports_a_sport_never_done():
 
 def test_balance_leaves_out_activities_dated_in_the_future():
     # A watch with a wrong clock can date one there.
-    activities = frame(("2030-03-13 06:00", "Run", 3600, 80), ("2030-03-18 06:00", "Run", 7200, 80))
-    run = TrainingHistory(activities, TODAY).balance().set_index("sport").loc["Run"]
+    runs = activities(
+        ("2030-03-13 06:00", "running", 3600),
+        ("2030-03-18 06:00", "running", 7200),
+    )
+    run = TrainingHistory(runs, TODAY).balance().set_index("sport").loc["Run"]
     assert (run["last_7"], run["days_since"]) == (1, 2)
 
 
 def test_metrics_accept_an_empty_history():
-    assert TrainingHistory(frame(), TODAY).weekly_hours(4)["hours"].sum() == 0
-    assert TrainingHistory(frame(), TODAY).rolling_load(7)["Last 7 days"].sum() == 0
-    assert TrainingHistory(frame(), TODAY).balance()["last_7"].sum() == 0
+    assert TrainingHistory(activities(), TODAY).weekly_hours(4)["hours"].sum() == 0
+    assert TrainingHistory(activities(), TODAY).rolling_load(7)["Last 7 days"].sum() == 0
+    assert TrainingHistory(activities(), TODAY).balance()["last_7"].sum() == 0
 
 
 def hrv(values: dict[str, float | None]) -> Frame[Daily]:
-    """Health data with only HRV. The other columns are there, but empty."""
-    data = pd.DataFrame({"day": list(values), "hrv": list(values.values())})
-    return Daily.validate(data.reindex(columns=list(Daily.to_schema().columns)))
+    """Health data with only HRV."""
+    return daily(Hrv(day=date.fromisoformat(day), hrv=value) for day, value in values.items())
 
 
 def test_recent_average_needs_enough_days():
-    daily = hrv({"2030-03-12": 1, "2030-03-13": 2, "2030-03-14": 3, "2030-03-15": None})
-    assert RecoveryHistory(daily, TODAY).average("hrv", 6) == 2
-    assert RecoveryHistory(daily, TODAY).average("hrv", 7) is None
+    nights = hrv({"2030-03-12": 1, "2030-03-13": 2, "2030-03-14": 3, "2030-03-15": None})
+    assert RecoveryHistory(nights, TODAY).average("hrv", 6) == 2
+    assert RecoveryHistory(nights, TODAY).average("hrv", 7) is None
 
 
 @pytest.mark.parametrize(
@@ -121,11 +117,11 @@ def test_recovery_leaves_out_the_days_after_today():
 
 
 def test_recent_days_shows_a_missing_day_as_a_gap():
-    daily = hrv({"2030-03-01": 1, "2030-03-12": 2, "2030-03-14": 3})
-    recent = RecoveryHistory(daily, TODAY).recent_days(5)
+    nights = hrv({"2030-03-01": 1, "2030-03-12": 2, "2030-03-14": 3})
+    recent = RecoveryHistory(nights, TODAY).recent_days(5)
     assert recent["day"].dt.day.tolist() == [12, 13, 14]
     assert recent["hrv"].isna().tolist() == [False, True, False]
-    assert RecoveryHistory(daily, TODAY).recent_days(1).empty
+    assert RecoveryHistory(nights, TODAY).recent_days(1).empty
 
 
 WEEK = PlannedWeek.model_validate(
@@ -141,23 +137,12 @@ WEEK = PlannedWeek.model_validate(
 )
 
 
-def typed(*rows: tuple[str, str, float | None, float | None]) -> pd.DataFrame:
-    data = pd.DataFrame(rows, columns=["started_at", "type", "duration_s", "distance_m"])
-    return data.assign(
-        started_at=pd.to_datetime(data["started_at"]),
-        sport=data["type"].map(sport_of),
-        duration_s=data["duration_s"].astype("float64"),
-        distance_m=data["distance_m"].astype("float64"),
-        is_parent=pd.Series(False, index=data.index, dtype=bool),
-    )
-
-
-def week_of(activities: pd.DataFrame) -> WeekProgress:
-    return TrainingHistory(activities, TODAY).week(WEEK)
+def week_of(done: Frame[Activities]) -> WeekProgress:
+    return TrainingHistory(done, TODAY).week(WEEK)
 
 
 def test_week_progress_compares_the_plan_with_that_week_only():
-    done = typed(
+    done = activities(
         ("2030-03-10 23:59", "running", 3600, None),  # Sunday before
         ("2030-03-11 00:00", "running", 1800, None),
         ("2030-03-12 08:00", "strength_training", 7200, None),
@@ -180,9 +165,9 @@ def test_week_progress_compares_the_plan_with_that_week_only():
 
 
 def test_week_progress_without_activities():
-    assert week_of(typed()).hours()["done"].to_list() == [0] * 5
-    assert week_of(typed()).unplanned_hours().empty
-    assert TrainingHistory(typed(), TODAY).run_limit_km() is None
+    assert week_of(activities()).hours()["done"].to_list() == [0] * 5
+    assert week_of(activities()).unplanned_hours().empty
+    assert TrainingHistory(activities(), TODAY).run_limit_km() is None
 
 
 @pytest.mark.parametrize(
@@ -195,7 +180,7 @@ def test_week_progress_without_activities():
     ],
 )
 def test_run_limit_uses_the_longest_run_of_30_days(day, metres, limit):
-    runs = typed(
+    runs = activities(
         (f"{day} 18:00", "running", 3600, metres),
         ("2030-03-01 08:00", "treadmill_running", 1800, 4_000),
         ("2030-03-02 08:00", "road_biking", 7200, 50_000),
@@ -211,12 +196,12 @@ def season_progress(today: date, synced_on: date) -> SeasonProgress:
     plan = Plan.model_validate(
         {"phase": [{"name": "Base", "weeks": weeks}, {"name": "Build", "weeks": later}]}
     )
-    activities = frame(
-        ("2030-03-05 08:00", "Strength", 3 * 3600, 60),  # Two hours more than planned
-        ("2030-03-06 08:00", "Run", 1800, 60),
-        ("2030-03-12 08:00", "Run", 3600, 60),
-    ).assign(type="made_up", distance_m=[None, 4000, 8000])
-    return SeasonProgress(TrainingHistory(activities, today), plan, today, synced_on)
+    done = activities(
+        ("2030-03-05 08:00", "strength_training", 3 * 3600),  # Two hours more than planned
+        ("2030-03-06 08:00", "running", 1800, 4000),
+        ("2030-03-12 08:00", "running", 3600, 8000),
+    )
+    return SeasonProgress(TrainingHistory(done, today), plan, today, synced_on)
 
 
 def season(today: date, synced_on: date, part: Part | None = None) -> pd.DataFrame:
@@ -256,14 +241,14 @@ def test_season_does_not_take_an_old_sync_for_missed_training(synced_on, status,
 
 def test_race_parts_use_the_longest_session_of_the_last_eight_weeks():
     # The first of the 56 days is January 19.
-    sessions = frame(
-        ("2030-01-18 08:00", "Run", 6000, 0),
-        ("2030-01-19 08:00", "Run", 3000, 0),
-        ("2030-03-01 08:00", "Run", 1500, 0),
-        ("2030-03-16 08:00", "Run", 9000, 0),  # Tomorrow, from a wrong clock
-        ("2030-01-01 08:00", "Bike", 3600, 0),
-        ("2030-03-02 08:00", "Swim", 1200, 0),
-    ).assign(type="made_up", distance_m=[20000, 9000, 5000, 30000, 25000, None])
+    sessions = activities(
+        ("2030-01-18 08:00", "running", 6000, 20000),
+        ("2030-01-19 08:00", "running", 3000, 9000),
+        ("2030-03-01 08:00", "running", 1500, 5000),
+        ("2030-03-16 08:00", "running", 9000, 30000),  # Tomorrow, from a wrong clock
+        ("2030-01-01 08:00", "road_biking", 3600, 25000),
+        ("2030-03-02 08:00", "lap_swimming", 1200),
+    )
     parts = RacePreparation(sessions, TODAY).parts({"Run": 10, "Bike": 40, "Swim": 1.5})
     run, bike, swim = parts.to_dict("records")
     assert (run["longest_km"], run["duration_s"]) == (9, 3000)
@@ -276,14 +261,14 @@ def test_race_parts_use_the_longest_session_of_the_last_eight_weeks():
 
 
 def test_a_run_counts_as_off_the_bike_when_it_starts_straight_after_a_ride():
-    sessions = frame(
-        ("2030-03-01 08:00", "Bike", 3600, 0),
-        ("2030-03-01 09:20", "Run", 900, 0),
-        ("2030-03-02 08:00", "Bike", 3600, 0),
-        ("2030-03-02 10:00", "Run", 900, 0),  # An hour later
-        ("2030-03-03 08:00", "Run", 900, 0),
-        ("2030-03-03 08:20", "Bike", 3600, 0),  # The ride came second
-    ).assign(type="made_up")
+    sessions = activities(
+        ("2030-03-01 08:00", "road_biking", 3600),
+        ("2030-03-01 09:20", "running", 900),
+        ("2030-03-02 08:00", "road_biking", 3600),
+        ("2030-03-02 10:00", "running", 900),  # An hour later
+        ("2030-03-03 08:00", "running", 900),
+        ("2030-03-03 08:20", "road_biking", 3600),  # The ride came second
+    )
     assert RacePreparation(sessions, TODAY).runs_off_the_bike() == 1
 
 
@@ -303,18 +288,87 @@ def test_long_runs_are_empty_for_weeks_that_are_not_synced():
     assert weeks["status"].to_list() == ["Partly synced", "Not synced yet", "Ahead"]
 
 
+def fastest(start: str, type: str, km_1: float | None = None, km_10: float | None = None):
+    times = {"fastestSplit_1000": km_1, "fastestSplit_10000": km_10}
+    return start, type, 3000, None, None, times
+
+
 def test_the_fastest_run_is_from_the_last_eight_weeks():
-    sessions = frame(
-        ("2030-01-18 08:00", "Run", 3000, 0),  # A day too old
-        ("2030-03-01 08:00", "Run", 3000, 0),
-        ("2030-03-08 08:00", "Run", 3000, 0),
-        ("2030-03-09 08:00", "Run", 3000, 0),
-        ("2030-03-10 08:00", "Bike", 3000, 0),
-    ).assign(
-        type="made_up",
-        fastest_1km_s=[200.0, 300.0, 280.0, None, 90.0],
-        fastest_10km_s=[2500.0, None, None, None, None],
+    sessions = activities(
+        fastest("2030-01-18 08:00", "running", km_1=200, km_10=2500),  # A day too old
+        fastest("2030-03-01 08:00", "running", km_1=300),
+        fastest("2030-03-08 08:00", "running", km_1=280),
+        fastest("2030-03-09 08:00", "running"),
+        fastest("2030-03-10 08:00", "road_biking", km_1=90),
     )
     preparation = RacePreparation(sessions, TODAY)
     assert preparation.fastest_run(1) == (280, date(2030, 3, 8))
     assert preparation.fastest_run(10) is None
+
+
+@pytest.mark.parametrize(
+    ("day", "last_7", "weekly_avg"),
+    [
+        ("2030-03-15", 4, 1),  # Today
+        ("2030-03-09", 4, 1),  # The 7th day, today included
+        ("2030-03-08", 0, 1),
+        ("2030-02-16", 0, 1),  # The 28th day
+        ("2030-02-15", 0, 0),
+    ],
+)
+def test_the_last_7_and_28_days_include_today(day, last_7, weekly_avg):
+    history = TrainingHistory(activities((f"{day} 23:30", "running", 4 * 3600, None, 40)), TODAY)
+    run = history.balance().set_index("sport").loc["Run"]
+    assert (run["last_7"], run["weekly_avg"]) == (last_7, weekly_avg)
+    load = history.rolling_load(1).iloc[0]
+    assert (load["Last 7 days"], load["4-week average"]) == (last_7 * 10, weekly_avg * 10)
+
+
+def test_a_missing_duration_adds_no_time():
+    done = activities(("2030-03-15 08:00", "running", None), ("2030-03-15 09:00", "pilates", None))
+    assert TrainingHistory(done, TODAY).weekly_hours(1)["hours"].sum() == 0
+    assert TrainingHistory(done, TODAY).balance()["last_7"].sum() == 0
+    assert week_of(done).unplanned_hours().to_dict() == {"pilates": 0}
+
+
+@pytest.mark.parametrize(
+    ("leg", "hours"),
+    [
+        ("2030-03-15 08:00", 1),  # With the race: only the leg counts
+        ("2030-03-15 09:59", 1),
+        ("2030-03-15 10:00", 3),  # The race is over, so this is another run
+        ("2030-03-15 07:59", 3),
+    ],
+)
+def test_a_leg_starts_during_its_race(leg, hours):
+    race = ("2030-03-15 08:00", "multi_sport", 7200, None, None, {"isParent": True})
+    done = activities(race, (leg, "running", 3600))
+    assert TrainingHistory(done, TODAY).weekly_hours(1)["hours"].sum() == hours
+
+
+@pytest.mark.parametrize(
+    ("run", "counted"),
+    [("08:59", 0), ("09:00", 1), ("09:30", 1), ("09:31", 0)],
+)
+def test_a_run_off_the_bike_starts_within_30_minutes(run, counted):
+    done = activities(
+        ("2030-03-15 08:00", "road_biking", 3600), (f"2030-03-15 {run}", "running", 900)
+    )
+    assert RacePreparation(done, TODAY).runs_off_the_bike() == counted
+
+
+def test_a_race_part_was_last_trained_today():
+    done = activities(("2030-03-15 08:00", "running", 3600, 5000))
+    part = RacePreparation(done, TODAY).parts({"Run": 10}).iloc[0]
+    assert part["last_day"] == pd.Timestamp("2030-03-15 08:00")
+
+
+@pytest.mark.parametrize(
+    ("today", "statuses"),
+    [
+        (date(2030, 3, 10), ["This week", "Ahead", "Ahead"]),  # Sunday
+        (date(2030, 3, 11), ["Over", "This week", "Ahead"]),  # Monday
+    ],
+)
+def test_a_week_of_the_season_runs_from_monday_to_sunday(today, statuses):
+    assert season(today, today)["status"].to_list() == statuses

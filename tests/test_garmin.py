@@ -12,12 +12,13 @@ def source() -> garmin.GarminSource:
     return garmin.GarminSource(GarminPersonalApiClient("made-up"), pause=0)
 
 
-def test_an_expired_key_is_explained(tmp_path, monkeypatch):
+@pytest.mark.parametrize("status", [401, 403])
+def test_an_expired_key_is_explained(tmp_path, monkeypatch, status):
     def refuse(self, api_key):
-        raise HttpError(status_code=401, method="POST", url="https://x.test", response_text="")
+        raise HttpError(status_code=status, method="POST", url="https://x.test", response_text="")
 
     monkeypatch.setattr(PersonalApiAuthenticator, "obtain_token", refuse)
-    with pytest.raises(SourceFailed, match="401.*expired"):
+    with pytest.raises(SourceFailed, match=f"{status}.*expired"):
         with garmin.connect("made-up", tmp_path / "token.json"):
             pass
 
@@ -42,7 +43,8 @@ def test_has_activity_does_not_take_an_outage_for_a_deletion(monkeypatch):
         source().has_activity(1)
 
 
-def test_signing_in_is_retried(tmp_path, monkeypatch):
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+def test_signing_in_is_retried(tmp_path, monkeypatch, status):
     """A local server refuses the first token request, as a waking network might."""
     paths = []
 
@@ -50,7 +52,7 @@ def test_signing_in_is_retried(tmp_path, monkeypatch):
         def do_POST(self):
             paths.append(self.path)
             token = b"x.eyJleHAiOiA0MTAyNDQ0ODAwfQ.x"  # Expires in 2100. Not a real token.
-            self.send_response(503 if len(paths) == 1 else 200)
+            self.send_response(status if len(paths) == 1 else 200)
             self.send_header("Content-Length", str(len(token)))
             self.end_headers()
             self.wfile.write(token)
@@ -59,7 +61,7 @@ def test_signing_in_is_retried(tmp_path, monkeypatch):
             pass
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     monkeypatch.setattr(PersonalApiAuthenticator, "obtain_token", _against(server.server_port))
     try:
         with garmin.connect("made-up", tmp_path / "token.json"):

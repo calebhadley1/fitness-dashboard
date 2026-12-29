@@ -28,6 +28,7 @@ dev = [
     "pandas-stubs>=3.1.2.261202",
     "pyright>=1.1.400",
     "pytest>=8",
+    "pytest-socket>=0.8.1",
     "ruff>=0.6",
 ]
 
@@ -39,6 +40,8 @@ packages = ["src/fitness_dashboard"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests run offline: a connection to another computer fails.
+addopts = "--allow-hosts=127.0.0.1,::1"
 
 [tool.ruff]
 line-length = 100

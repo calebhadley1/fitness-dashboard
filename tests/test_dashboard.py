@@ -23,15 +23,6 @@ METRICS = "views/metrics.py"
 THIS_WEEK = "views/this_week.py"
 
 
-@pytest.fixture
-def storage(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
-    monkeypatch.setattr(config.load_races, "__defaults__", (tmp_path / "races.toml",))
-    monkeypatch.setattr(config.load_plan, "__defaults__", (tmp_path / "plan.toml",))
-    with Storage(config.DB_PATH) as storage:
-        yield storage
-
-
 def open_page(path: str = "views/goals.py") -> AppTest:
     app = AppTest.from_file(str(Path(main.__file__)), default_timeout=30).run()
     return app.switch_page(path).run()

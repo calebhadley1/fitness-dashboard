@@ -8,12 +8,6 @@ from fitness_dashboard.config import Settings
 NAME = "GARMIN_PERSONAL_API_KEY"
 
 
-@pytest.fixture(autouse=True)
-def no_real_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.delenv(NAME, raising=False)
-    monkeypatch.setitem(Settings.model_config, "env_file", tmp_path / ".env")
-
-
 def write_env_file(tmp_path: Path, key: str) -> None:
     (tmp_path / ".env").write_text(f"{NAME}={key}\n")
 

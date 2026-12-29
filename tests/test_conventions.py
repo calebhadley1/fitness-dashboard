@@ -2,9 +2,14 @@
 
 import ast
 import re
+import socket
 from pathlib import Path
 
+import pytest
+from pytest_socket import SocketConnectBlockedError
+
 import fitness_dashboard
+from fitness_dashboard import config
 
 SOURCE = Path(fitness_dashboard.__file__).parent
 
@@ -55,3 +60,35 @@ def test_a_hand_written_unit_is_found():
     assert HAND_WRITTEN.search('f"{hours:.2f} h"')
     assert HAND_WRITTEN.search('"{:.1f} km".format')
     assert not HAND_WRITTEN.search('f"{units.hours(done)} planned"')
+
+
+@pytest.mark.filterwarnings("ignore:A test tried")
+def test_a_test_cannot_reach_the_internet():
+    with pytest.raises(SocketConnectBlockedError):
+        socket.create_connection(("192.0.2.1", 80), timeout=1)  # Reserved for documentation.
+
+
+def test_a_test_cannot_reach_the_owners_files():
+    paths = {name: value for name, value in vars(config).items() if isinstance(value, Path)}
+    used = [
+        value for name, value in paths.items() if name not in ("ROOT", "PLAN_PATH", "RACES_PATH")
+    ]
+    used += [*config.load_plan.__defaults__, *config.load_races.__defaults__]
+    used.append(config.Settings.model_config["env_file"])
+    assert len(used) == 7
+    assert not [path for path in used if path.is_relative_to(config.ROOT)]
+
+
+OWN_SETUP = re.compile(r"setattr\(\s*config\b|\bis_parent\s*=")
+
+
+def test_tests_share_their_setup():
+    """Paths are set in conftest.py, and tables of activities come from tables.py."""
+    tests = [path for path in Path(__file__).parent.glob("test_*.py") if path != Path(__file__)]
+    assert len(tests) > 10
+    assert not [path.name for path in tests if OWN_SETUP.search(path.read_text())]
+
+
+def test_a_setup_of_its_own_is_found():
+    assert OWN_SETUP.search('monkeypatch.setattr(config, "DATA", tmp_path)')
+    assert OWN_SETUP.search("data.assign(is_parent=False)")

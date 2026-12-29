@@ -7,11 +7,6 @@ from fitness_dashboard import app, cli
 from fitness_dashboard.failures import SourceFailed
 
 
-@pytest.fixture(autouse=True)
-def quiet_logging(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cli, "setup_logging", lambda: None)
-
-
 @pytest.mark.parametrize(
     ("args", "since"),
     [(["sync"], None), (["sync", "--since", "2020-03-04"], date(2020, 3, 4))],
