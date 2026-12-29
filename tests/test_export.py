@@ -1,6 +1,8 @@
 from datetime import UTC, date, datetime
+from io import BytesIO
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 import pytest
 from garmin_fit_sdk import Decoder, Stream
@@ -31,7 +33,7 @@ def read(path: Path) -> dict[str, Any]:
 
 
 def test_a_workout_can_be_read_back(tmp_path):
-    [path] = WorkoutExport(tmp_path, NOW).write([session("Bike", INTERVALS)])
+    [path] = WorkoutExport([session("Bike", INTERVALS)], NOW).write(tmp_path)
     messages = read(path)
 
     assert path.name == "2030-03-06 Bike.fit"
@@ -54,7 +56,7 @@ def test_a_workout_can_be_read_back(tmp_path):
 
 def test_a_swim_is_measured_in_meters(tmp_path):
     steps = (WorkoutStep(name="Drills", length="50 m", times=8),)
-    [path] = WorkoutExport(tmp_path, NOW).write([session("Swim", steps)])
+    [path] = WorkoutExport([session("Swim", steps)], NOW).write(tmp_path)
     messages = read(path)
 
     assert messages["workout_mesgs"][0]["sub_sport"] == "lap_swimming"
@@ -69,10 +71,19 @@ def test_every_file_has_its_own_identity(tmp_path):
         session("Run", INTERVALS),
         session("Bike", INTERVALS, 7),
     ]
-    paths = WorkoutExport(tmp_path, NOW).write([*sessions, session("Bike", (), 8)])
+    paths = WorkoutExport([*sessions, session("Bike", (), 8)], NOW).write(tmp_path)
 
     assert len(paths) == 3  # The last session has no workout.
     assert len({read(path)["file_id_mesgs"][0]["serial_number"] for path in paths}) == 3
+
+
+def test_the_zip_has_the_same_files(tmp_path):
+    export = WorkoutExport([session("Bike", INTERVALS), session("Run", INTERVALS)], NOW)
+    with ZipFile(BytesIO(export.zipped())) as archive:
+        zipped = {name: archive.read(name) for name in archive.namelist()}
+
+    assert zipped == {path.name: path.read_bytes() for path in export.write(tmp_path)}
+    assert len(zipped) == 2
 
 
 @pytest.mark.parametrize("length", ["8", "8 minutes", "0 min", "1.5 min", "-5 s"])

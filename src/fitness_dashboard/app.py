@@ -63,7 +63,7 @@ def export_workouts(today: date, day: date | None = None) -> list[Path]:
     if week is None:
         raise NothingToExport(f"{day} is not in your plan. Choose a day that is, with --week.")
     config.DATA.mkdir(mode=0o700, exist_ok=True)
-    paths = WorkoutExport(config.WORKOUTS, datetime.now(UTC)).write(plan.sessions(week))
+    paths = WorkoutExport(plan.sessions(week), datetime.now(UTC)).write(config.WORKOUTS)
     if not paths:
         raise NothingToExport(f"No session in the week of {week.start} has a workout.")
     return paths
