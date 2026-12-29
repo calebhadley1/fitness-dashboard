@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pandas as pd
+import pytest
 
 from fitness_dashboard.store.records import Activity
 from fitness_dashboard.store.storage import Storage
@@ -33,3 +34,14 @@ def test_a_fastest_time_that_is_not_a_number_is_missing():
         times = storage.activities()["fastest_1km_s"]
     assert times.iloc[0] == 280.5
     assert times.isna().to_list() == [False, True, True]
+
+
+@pytest.mark.parametrize("odd", [[], {"a": 1}, "yes", None])
+def test_an_odd_race_mark_does_not_stop_the_activities_from_loading(odd):
+    raws = [{"isParent": True}, {"isParent": False}, {"isParent": odd}, {}]
+    with Storage(":memory:") as storage:
+        storage.save_activities(
+            Activity(id=n, started_at=datetime(2030, 3, n), type="running", raw=raw)
+            for n, raw in enumerate(raws, start=1)
+        )
+        assert storage.activities()["is_parent"].to_list() == [True, False, False, False]

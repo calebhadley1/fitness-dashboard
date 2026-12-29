@@ -163,7 +163,8 @@ class Storage:
     def activities(self) -> Frame[Activities]:
         frame = pd.read_sql_query(
             "SELECT id, started_at, type, name, duration_s, distance_m, avg_hr, "
-            "avg_power, training_load, coalesce(json_extract(raw, '$.isParent'), 0) AS is_parent, "
+            # Anything but true counts as no, so an odd value can't stop the rest from loading.
+            "avg_power, training_load, json_type(raw, '$.isParent') IS 'true' AS is_parent, "
             f"{_number('fastestSplit_1000')} AS fastest_1km_s, "
             f"{_number('fastestSplit_10000')} AS fastest_10km_s "
             "FROM activities ORDER BY started_at",
