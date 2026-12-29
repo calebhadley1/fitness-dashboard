@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from fitness_dashboard.models.frames import Activities, Daily, Frame
-from fitness_dashboard.models.records import Activity, DailyRecord
-from fitness_dashboard.models.results import KindReport, LastSync
 from fitness_dashboard.sports import sport_of
+from fitness_dashboard.store.frames import Activities, Daily, Frame
+from fitness_dashboard.store.records import Activity, DailyRecord
+from fitness_dashboard.store.results import KindReport, LastSync
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activities (

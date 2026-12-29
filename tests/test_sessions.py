@@ -3,9 +3,9 @@ from datetime import date
 import pandas as pd
 import pytest
 
+from fitness_dashboard.analysis import TrainingHistory
 from fitness_dashboard.config import ROOT, ConfigError, load_plan
-from fitness_dashboard.metrics import TrainingHistory
-from fitness_dashboard.models.sessions import WEEKDAYS, Session, size
+from fitness_dashboard.planning.sessions import WEEKDAYS, Session, size
 from fitness_dashboard.sports import sport_of
 
 MONDAY = date(2030, 3, 11)

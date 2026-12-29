@@ -1,16 +1,17 @@
 """Copies new records from Garmin into the database."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import reduce
 from operator import add
 
 from fitness_dashboard.failures import SourceFailed
 from fitness_dashboard.garmin import GarminSource
-from fitness_dashboard.models.records import DAILY_KINDS, Activity
-from fitness_dashboard.models.results import KindReport
-from fitness_dashboard.storage import Storage
+from fitness_dashboard.store.records import DAILY_KINDS, Activity
+from fitness_dashboard.store.results import KindReport
+from fitness_dashboard.store.storage import Storage
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +19,18 @@ FIRST_SYNC_DAYS = 365
 OVERLAP_DAYS = 14  # Picks up late watch uploads, edits and deletions.
 MAX_DELETION_CHECKS = 10  # More missing at once is more likely an incomplete answer.
 BEGINNING = date.min
+
+
+@dataclass(frozen=True)
+class SyncReport:
+    """What happened in one full sync."""
+
+    activities: KindReport
+    daily: Sequence[KindReport]
+
+    @property
+    def problems(self) -> list[str]:
+        return [problem for kind in (self.activities, *self.daily) for problem in kind.problems]
 
 
 class ActivitySync:

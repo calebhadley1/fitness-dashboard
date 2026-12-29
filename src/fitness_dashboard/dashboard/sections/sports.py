@@ -4,7 +4,8 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
-from fitness_dashboard.models.frames import Frame, SportBalance
+from fitness_dashboard.analysis.frames import SportBalance
+from fitness_dashboard.store.frames import Frame
 
 
 def show_balance(balance: Frame[SportBalance]) -> None:

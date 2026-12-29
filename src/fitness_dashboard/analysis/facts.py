@@ -4,7 +4,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from fitness_dashboard.models.sessions import Part, Status
+from fitness_dashboard.analysis.matching import Status
+from fitness_dashboard.planning.sessions import Part
 
 
 class _Facts(BaseModel):

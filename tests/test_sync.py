@@ -5,7 +5,7 @@ from garmin_personal_api import HttpError
 
 from fitness_dashboard.app import sync_all
 from fitness_dashboard.garmin.source import PAGE, GarminSource
-from fitness_dashboard.storage import Storage
+from fitness_dashboard.store.storage import Storage
 
 TODAY = date(2030, 3, 15)
 

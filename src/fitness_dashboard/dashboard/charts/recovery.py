@@ -2,9 +2,10 @@
 
 import altair as alt
 
+from fitness_dashboard.analysis.frames import Recovery
 from fitness_dashboard.dashboard.charts.common import HOUR_LABELS, AnyChart, hover
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, Recovery
+from fitness_dashboard.store.frames import Frame
 
 
 def recovery_chart(

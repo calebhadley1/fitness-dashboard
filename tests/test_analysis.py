@@ -3,17 +3,17 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from fitness_dashboard.metrics import (
+from fitness_dashboard.analysis import (
     RacePreparation,
     RecoveryHistory,
     SeasonProgress,
     TrainingHistory,
     WeekProgress,
 )
-from fitness_dashboard.models.frames import Daily, Frame
-from fitness_dashboard.models.plan import Plan, PlannedWeek
-from fitness_dashboard.models.sessions import Part
+from fitness_dashboard.planning.plan import Plan, PlannedWeek
+from fitness_dashboard.planning.sessions import Part
 from fitness_dashboard.sports import sport_of
+from fitness_dashboard.store.frames import Daily, Frame
 
 TODAY = date(2030, 3, 15)  # a Friday
 

@@ -6,7 +6,7 @@
 
 This project plans for all of them together. AI turns sports science and my own Garmin data into one season plan, and the dashboard shows what to do today and how each week compares with the plan.
 
-**Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · pandera · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff and Pyright
+**Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · pandera · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff, Pyright and import-linter
 
 <img src="docs/this-week.png" width="640" alt="The This week page: today's swim and strength session, hours done per sport, and the result of each session this week">
 
@@ -44,7 +44,7 @@ The AI works on the research, the plan and [the weekly review](.claude/skills/we
 - **Advice with a source.** The page warns when today's planned run is more than 10% longer than my longest of the last 30 days, a limit taken from [a study of 5,205 runners](knowledge/combining.md#build-up-single-runs-slowly).
 - **Missing is not zero.** A day without the watch is a gap, not a bad night's sleep. A session since the last sync is "Not synced yet", not "Missed".
 - **A sync that can be interrupted.** It resumes without leaving holes, picks up late uploads and edits, and deletes an activity only after Garmin confirms that it is gone.
-- **Boundaries are enforced, not just described.** Lint rules keep Garmin, SQL and the interface in the modules that own them.
+- **Boundaries are enforced, not just described.** Lint rules keep Garmin, SQL and the interface in the modules that own them, and CI checks which folder may import which.
 - **Tested offline.** More than 130 test cases use made-up data and a fake Garmin client. CI runs them on two Python versions, with linting, format and type checks.
 
 ## Design decisions
@@ -63,10 +63,10 @@ The AI works on the research, the plan and [the weekly review](.claude/skills/we
 knowledge/          the research notes behind the plan
 src/fitness_dashboard/
   garmin/           adapter for Garmin's API
-  sync.py           what to fetch, and what to do with the answer
-  storage.py        all SQL
-  metrics/          every calculation
-  models/           validated types for records, races, plans, sessions and tables
+  ingestion/        what to fetch, and what to do with the answer
+  store/            the database, Garmin's records and the tables loaded from it
+  planning/         the season plan, its sessions and the races
+  analysis/         every calculation, and how training compares with the plan
   dashboard/        pages, sections and charts
 ```
 

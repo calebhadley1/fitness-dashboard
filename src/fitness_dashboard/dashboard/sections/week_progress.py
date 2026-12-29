@@ -6,9 +6,10 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
-from fitness_dashboard.metrics import TrainingHistory
-from fitness_dashboard.models.frames import Frame, PartHours
-from fitness_dashboard.models.plan import PlannedWeek
+from fitness_dashboard.analysis import TrainingHistory
+from fitness_dashboard.analysis.frames import PartHours
+from fitness_dashboard.planning.plan import PlannedWeek
+from fitness_dashboard.store.frames import Frame
 
 CLOSE_ENOUGH = 5 / 60  # Hours. A session a few minutes short still counts as done.
 

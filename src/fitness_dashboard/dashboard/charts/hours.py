@@ -4,10 +4,11 @@ import altair as alt
 import pandas as pd
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis.frames import WeeklyHours
 from fitness_dashboard.dashboard.charts.common import HOUR_LABELS
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, WeeklyHours
 from fitness_dashboard.sports import SPORTS
+from fitness_dashboard.store.frames import Frame
 
 
 def hours_chart(hours: Frame[WeeklyHours], theme: Theme) -> alt.Chart:

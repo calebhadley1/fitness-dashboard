@@ -4,8 +4,9 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
-from fitness_dashboard.models.frames import Frame, Recovery, RollingLoad, WeeklyHours
+from fitness_dashboard.analysis.frames import Recovery, RollingLoad, WeeklyHours
 from fitness_dashboard.sports import SPORTS
+from fitness_dashboard.store.frames import Frame
 
 
 def show_numbers(

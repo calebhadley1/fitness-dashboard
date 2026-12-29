@@ -12,9 +12,9 @@ from fitness_dashboard.dashboard.charts.long_run import long_run_chart
 from fitness_dashboard.dashboard.charts.season import season_chart
 from fitness_dashboard.dashboard.theme import LIGHT
 from fitness_dashboard.dashboard.views.metrics import RANGES
-from fitness_dashboard.models.races import Race
-from fitness_dashboard.models.records import Activity, Summary
-from fitness_dashboard.storage import Storage
+from fitness_dashboard.planning.races import Race
+from fitness_dashboard.store.records import Activity, Summary
+from fitness_dashboard.store.storage import Storage
 
 NOW = datetime.combine(date.today(), time(8))
 METRICS = "views/metrics.py"

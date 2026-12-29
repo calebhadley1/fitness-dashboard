@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
-from fitness_dashboard.models.plan import PlannedWeek
+from fitness_dashboard.planning.plan import PlannedWeek
 
 
 def show_coming_up(weeks: list[PlannedWeek]) -> None:

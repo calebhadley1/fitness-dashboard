@@ -7,13 +7,12 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fitness_dashboard import config, garmin
+from fitness_dashboard.analysis import WeekReview
+from fitness_dashboard.analysis.facts import WeekFacts
 from fitness_dashboard.failures import NothingToReview
 from fitness_dashboard.garmin import GarminSource
-from fitness_dashboard.metrics import WeekReview
-from fitness_dashboard.models.results import SyncReport
-from fitness_dashboard.models.review import WeekFacts
-from fitness_dashboard.storage import Storage
-from fitness_dashboard.sync import ActivitySync, DailySync
+from fitness_dashboard.ingestion.sync import ActivitySync, DailySync, SyncReport
+from fitness_dashboard.store.storage import Storage
 
 log = logging.getLogger(__name__)
 

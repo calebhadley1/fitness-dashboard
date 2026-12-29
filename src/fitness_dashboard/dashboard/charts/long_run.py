@@ -4,9 +4,10 @@ import altair as alt
 import pandas as pd
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis.frames import LongRuns
 from fitness_dashboard.dashboard.charts.common import KM_LABELS, AnyChart, week_edges
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, LongRuns
+from fitness_dashboard.store.frames import Frame
 
 PLANNED, DONE = "Planned", "Done"
 

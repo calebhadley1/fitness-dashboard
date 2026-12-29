@@ -5,8 +5,9 @@ import pandas as pd
 import streamlit as st
 
 from fitness_dashboard import units
+from fitness_dashboard.analysis.frames import Recovery, RollingLoad
 from fitness_dashboard.dashboard.theme import Theme
-from fitness_dashboard.models.frames import Frame, Recovery, RollingLoad
+from fitness_dashboard.store.frames import Frame
 
 # Vega expressions for the labels of an axis in hours or km. The words match `units`, but shorter.
 HOUR_LABELS = (

@@ -4,10 +4,11 @@ from datetime import date
 
 import pandas as pd
 
-from fitness_dashboard.metrics.training import TrainingHistory
-from fitness_dashboard.models.frames import Frame, LongRuns, SeasonWeeks
-from fitness_dashboard.models.plan import Plan, PlannedWeek
-from fitness_dashboard.models.sessions import Part
+from fitness_dashboard.analysis.frames import LongRuns, SeasonWeeks
+from fitness_dashboard.analysis.training import TrainingHistory
+from fitness_dashboard.planning.plan import Plan, PlannedWeek
+from fitness_dashboard.planning.sessions import Part
+from fitness_dashboard.store.frames import Frame
 
 NO_DATA = ("Ahead", "Not synced yet")  # The statuses of weeks that cannot have training yet.
 
