@@ -36,7 +36,7 @@ Judge designs against this. Anything built for more than this needs a reason.
   | `planning/` | What is planned: season, sessions, races | |
   | `analysis/` | Every calculation on stored data, and how it compares with the plan | `store/`, `planning/` |
   | `export/` | Write planned workouts as files for the watch | `planning/` |
-  | `dashboard/` | Display the results | `analysis/`, `planning/`, `store/`, `config.py` |
+  | `dashboard/` | Display the results | `analysis/`, `export/`, `planning/`, `store/`, `config.py` |
 
   All of them may import `failures.py`, `sports.py` and `units.py`. `lint-imports` enforces this with the contracts in `pyproject.toml`. If it blocks you, move the code. Don't add an exemption. A new file or folder at the top level needs a place there.
 - Each job is a class with one reason to change, and gets its collaborators through the constructor. A job returns what it did as a value. It does not keep state from one run to the next.

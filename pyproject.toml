@@ -83,8 +83,8 @@ exhaustive = true  # A new file or folder has to be given a place here.
 layers = [
     "cli",
     "app",
-    "dashboard | export | ingestion",
-    "analysis | config | garmin",
+    "dashboard | ingestion",
+    "analysis | config | export | garmin",
     "planning | store",
     "failures | logs | sports | units",
 ]

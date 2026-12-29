@@ -344,6 +344,20 @@ def test_this_week_shows_today_and_the_weeks_sessions(storage):
     assert len(sessions) == 4
 
 
+@pytest.mark.parametrize("workout", ["", ', workout=[{name="Easy", length="10 min"}]'])
+def test_this_week_exports_only_if_there_is_a_workout(storage, workout):
+    storage.record_sync(datetime.now(), [])
+    sessions = (
+        f'{{day="Mon", name="Laps", part="Swim"{workout}}},{{day="Tue", name="Jog", part="Run"}},'
+        '{day="Wed", name="Lifting", part="Strength"},{day="Thu", name="Class", part="Class"}'
+    )
+    write_plan(date.today() - timedelta(date.today().weekday()), 1, sessions)
+    page = open_page(THIS_WEEK)
+    assert not page.exception
+    labels = [button.proto.label for button in page.get("download_button")]
+    assert labels == (["Export workouts for the watch"] if workout else [])
+
+
 def test_this_week_warns_when_todays_run_is_above_the_limit(storage):
     today = date.today()
     storage.save_activities(

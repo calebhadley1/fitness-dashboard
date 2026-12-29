@@ -2,8 +2,10 @@
 
 from collections.abc import Iterable
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 from garmin_fit_sdk import Encoder, Profile
 
@@ -19,23 +21,27 @@ UNITS = {"min": ("time", 60_000), "s": ("time", 1000), "m": ("distance", 100)}
 
 
 class WorkoutExport:
-    """Writes one file for each session that has a workout."""
+    """A file for each of the sessions that has a workout."""
 
-    def __init__(self, folder: Path, created: datetime) -> None:
-        self._folder = folder
+    def __init__(self, sessions: Iterable[PlannedSession], created: datetime) -> None:
         self._created = created  # With a time zone.
+        # A part has at most one session a day, so no two files have the same name.
+        self._files = {f"{s.day} {s.part}.fit": self._encode(s) for s in sessions if s.workout}
 
-    def write(self, sessions: Iterable[PlannedSession]) -> list[Path]:
+    def write(self, folder: Path) -> list[Path]:
         """Replaces the files of an earlier export of these sessions."""
-        self._folder.mkdir(parents=True, exist_ok=True)
-        paths = []
-        for session in sessions:
-            if session.workout:
-                # A part has at most one session a day.
-                path = self._folder / f"{session.day} {session.part}.fit"
-                path.write_bytes(self._encode(session))
-                paths.append(path)
-        return paths
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, content in self._files.items():
+            (folder / name).write_bytes(content)
+        return [folder / name for name in self._files]
+
+    def zipped(self) -> bytes:
+        """All files in one, because a browser downloads one at a time."""
+        archive = BytesIO()
+        with ZipFile(archive, "w") as z:
+            for name, content in self._files.items():
+                z.writestr(name, content)
+        return archive.getvalue()
 
     def _encode(self, session: PlannedSession) -> bytes:
         steps = _fit_steps(session.workout)

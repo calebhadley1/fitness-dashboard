@@ -102,7 +102,7 @@ uv run fitness-dashboard export  # this week's workouts, as files for the watch
 
 To review a week with [Claude Code](https://claude.com/claude-code), open it in this folder and type `/weekly-review`. It sends the facts about your training and health, and your plan, to Anthropic.
 
-The export writes a file for each session that has a `workout` in `private/plan.toml`. Garmin's API and website don't accept planned workouts, so copy the files to `GARMIN/NewFiles` on the watch over USB. This has not been tried on a watch yet.
+The export, also a button on the This week page, writes a file for each session that has a `workout` in `private/plan.toml`. Garmin's API and website don't accept planned workouts, so copy the files to `GARMIN/NewFiles` on the watch over USB. This has not been tried on a watch yet.
 
 Good to know:
 
