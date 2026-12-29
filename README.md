@@ -2,65 +2,118 @@
 
 [![CI](https://github.com/calebhadley1/fitness-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/calebhadley1/fitness-dashboard/actions/workflows/ci.yml)
 
-**Training plans aren't personal enough.** Services like Garmin Coach adapt a plan to you, but build it around one main goal. I have three for 2027: an Olympic triathlon, a HYROX and a half marathon, with strength training all year. They compete for the same hours and the same recovery.
+**An AI-assisted training planner on my own Garmin data. The language model suggests, tested code calculates, and I decide.**
 
-This project plans for all of them together. AI turns sports science and my own Garmin data into one season plan, and the dashboard shows what to do today and how each week compares with the plan.
+Services like Garmin Coach build a plan around one main goal. I have three for 2027: a half marathon, a HYROX and an Olympic triathlon. They compete for the same hours and the same recovery. This project syncs my watch data, compares it with one plan for the whole season, and gives Claude the facts it needs to suggest changes each week.
 
-**Stack:** Python 3.12+ · Streamlit · pandas · Altair · SQLite · Pydantic · pandera · Garmin Connect Personal API · uv · GitHub Actions · pytest, Ruff, Pyright and import-linter
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/season-dark.png">
+  <img src="docs/season-light.png" width="760" alt="Planned and completed training hours for every week of a season, with three races marked">
+</picture>
 
-<img src="docs/this-week.png" width="640" alt="The This week page: today's swim and strength session, hours done per sport, and the result of each session this week">
+*The season on the Goals page. All screenshots and examples here use made-up data.*
 
-*The This week page, with made-up data.*
+**What to look at, if you have a few minutes:**
+
+- **LLM system design:** a [typed set of facts](src/fitness_dashboard/analysis/facts.py) goes in, and [a review with fixed limits](.claude/skills/weekly-review/SKILL.md) comes out
+- **Data without look-ahead:** [a review of a past week](src/fitness_dashboard/analysis/review.py) sees only the training and health data known by its end
+- **A sync that survives bad data and interruptions:** [the code](src/fitness_dashboard/ingestion/sync.py), and [the random-input tests](tests/test_properties.py) that try to break it
+
+**Stack:** Python · pandas · Pydantic · pandera · SQLite · Streamlit · Altair · Claude Code · pytest · Hypothesis · Pyright · Ruff · GitHub Actions
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    research["Sourced<br/>research notes"] --> plan["Season plan<br/>AI drafts,<br/>I approve"]
-    goals["My goals<br/>and hours"] --> plan
-    garmin["Garmin data<br/>in SQLite"] --> plan
-    plan --> dash["Dashboard<br/>plan and<br/>results"]
-    garmin --> dash
+    garmin["Garmin API"] -->|"sync and<br/>validate"| db[("SQLite<br/>raw records<br/>and columns")]
+    db --> calc["Calculations<br/>tested code"]
+    plan["Season plan"] --> calc
+    calc --> dash["Dashboard"]
+    calc -->|"facts as JSON"| llm["Claude<br/>weekly review"]
+    notes["Research notes<br/>with evidence labels"] --> llm
+    llm -->|"up to 3<br/>suggestions"| me{"I approve<br/>or decline"}
+    me -->|"approved<br/>changes"| plan
 ```
 
-1. **Research.** Claude and I collected studies on each sport, and on combining them, into [short notes](knowledge/README.md). Each conclusion says how strong its evidence is.
-2. **Plan.** Claude drafted a season from those notes, my goals, the hours I have and my recent training. I decide what goes in.
-3. **Train.** The watch records, and the sync copies the activities and daily health data into a local database.
-4. **Compare.** The dashboard matches what I did with what was planned.
-5. **Adjust.** Once a week, Claude reads the facts about the last week, asks how it felt, and suggests changes to the plan. I approve each one.
+Claude also drafted the first season plan, from the research notes, my goals and my recent training. The dashboard itself makes no AI calls.
 
 | Page | What it answers |
 |---|---|
-| **This week** | What do I do today? What is done, missed or still to do this week? |
-| **Goals** | Am I keeping up with the season plan? How far away is each race, and how close is my recent training to its distances? |
+| **This week** | What do I do today? What is done, missed or still to do? |
+| **Goals** | Am I keeping up with the season? How close is my recent training to each race's distances? |
 | **Metrics** | How are my sports balanced, and how are load and recovery developing? |
 
-The AI works on the research, the plan and [the weekly review](.claude/skills/weekly-review/SKILL.md), outside the app. The app itself makes no AI calls: its numbers come from tested code.
+<details>
+<summary>See the This week page</summary>
 
-## Engineering highlights
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/this-week-dark.png">
+  <img src="docs/this-week-light.png" width="640" alt="One week: hours done per sport against the plan, and the result of each session">
+</picture>
 
-- **Sessions sized from a weekly budget.** I set hours per sport, and the code divides them into sessions that add up to the plan. A long run that doesn't fit its week is rejected with an explanation.
-- **Matching that allows for real life.** A session done on another day still counts. Training goes to the session it fits best by day and length, and a race doesn't tick off a workout I skipped.
-- **Advice with a source.** The page warns when today's planned run is more than 10% longer than my longest of the last 30 days, a limit taken from [a study of 5,205 runners](knowledge/combining.md#build-up-single-runs-slowly).
-- **Missing is not zero.** A day without the watch is a gap, not a bad night's sleep. A session since the last sync is "Not synced yet", not "Missed".
-- **A sync that can be interrupted.** It resumes without leaving holes, picks up late uploads and edits, and deletes an activity only after Garmin confirms that it is gone.
-- **Boundaries are enforced, not just described.** Lint rules keep Garmin, SQL and the interface in the modules that own them, and CI checks which folder may import which.
-- **Tested offline.** More than 270 test cases use made-up data and a fake Garmin client. Some try random input, to find what nobody thought of. CI runs them on two Python versions, with linting, format and type checks.
+</details>
+
+## The language model's part
+
+A model that adds up training hours itself can get them wrong and still sound sure. So the weekly review starts from calculated facts instead of raw records: `fitness-dashboard review` works out the week and prints it as JSON. This is part of one:
+
+```json
+{
+  "planned_h": 7.75,
+  "done_of_plan_h": 6.7,
+  "next_long_run": { "day": "2027-03-09", "planned_km": 11.0, "limit_km": 10.8 },
+  "recovery": { "hrv_ms_7_days": 63.4, "hrv_ms_28_days": 61.4, "hrv_nights": 7 },
+  "sync": { "covers_the_week": true, "problems": [] }
+}
+```
+
+Here the next long run is planned above the limit, so the review has to point that out and suggest 10.8 km. The limit is 10% more than the longest run of the last 30 days, from [a study of 5,205 runners](knowledge/combining.md#build-up-single-runs-slowly).
+
+| Risk | What the design does |
+|---|---|
+| Wrong arithmetic | Code calculates the facts, and the model is told to use them as printed |
+| Unsupported advice | Each suggestion names a rule or a [research note](knowledge/README.md) with its evidence label, or says that it is the model's own judgment |
+| Changing too much | At most three suggestions, only for weeks that have not started. "Change nothing" is the usual answer |
+| Acting alone | It edits only the values I approved, then checks that the plan still loads |
+| Treating missing data as bad data | Gaps are null, and the facts say whether the sync covers the whole week |
+| Instructions hidden in the data | Activity names are left out, and the model is told to treat the rest as data |
+
+The facts are enforced by code and tests. The limits on the model are instructions, which is why the last step is always mine.
+
+## Data problems worth solving
+
+- **Look-ahead.** Averages for a past week also counted the days after it. Checked on a year of real data, all 52 weekly averages were wrong. This was fixed before the weekly review used them, and [a test now covers it](https://github.com/calebhadley1/fitness-dashboard/pull/14).
+- **Missing is not zero.** A night without the watch is a gap, not a bad night's sleep. An average needs values for at least half of its days. A session since the last sync is "Not synced yet", not "Missed".
+- **Records that change shape.** Each value is declared once with its type. One that can't be read is left out, counted, shown on the page and fetched again, without losing the rest. The raw record is kept, so a new column needs no new download.
+- **Interrupted syncs.** Days are saved in an order that never leaves a hole, so the next sync can resume from the last one. An activity is deleted only after Garmin confirms that it is gone.
+- **Matching plans with reality.** A session moved to another day still counts. Each training is [matched with the session it fits best](src/fitness_dashboard/analysis/matching.py) by day and length, and is never counted twice.
+
+## Testing
+
+More than 270 test cases run offline, on two Python versions, with a fake Garmin client and the real database code. [Tests with random input](tests/test_properties.py) check rules that must always hold: an interrupted sync ends with the same data as an uninterrupted one, and every training is counted exactly once. [They found two bugs](https://github.com/calebhadley1/fitness-dashboard/pull/28) that the examples had missed, such as a negative duration that lowered the training hours.
+
+CI also checks types, table columns and which folder may import which. I build this with AI coding agents, and those checks keep their changes within the design. [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md) are the rules they follow.
 
 ## Design decisions
 
-| Decision | Why |
-|---|---|
-| AI drafts the plan, code does the math | Totals and limits have to be right every time, and can be tested |
-| No change to the plan without my approval | I know how my body feels, and the data doesn't |
-| Garmin's official API | It is read-only and needs no unofficial login |
-| SQLite on one machine | One user and one sync a day don't need a database server |
-| Health data and plans stay out of git | The code is public, my data isn't |
+| Decision | Why | What it costs |
+|---|---|---|
+| Rules instead of a trained model | One person's data is little to learn from, and I can check a rule against its study | Limits come from groups of athletes, not from how I respond |
+| The model stays outside the app | The dashboard works without it, and every number can be tested | The review is started by hand |
+| SQLite on one machine | One user and one sync a day don't need a database server | Cloud hosting will need a lasting disk or another database |
+| Garmin's official API | It needs no unofficial login | It can't receive planned workouts, so they are exported as files |
+| Health data and plans stay out of git | The code is public, my data isn't | You can't see my real results here |
+
+## Limits
+
+- The model's suggestions have not been measured. There is no evaluation set yet, only my approval of each change.
+- The dashboard describes training. It does not predict race times or injuries.
+- Garmin's own estimates, such as training load, are used as they come.
 
 ## Project layout
 
 ```text
-knowledge/          the research notes behind the plan
+knowledge/          research notes behind the plan
 src/fitness_dashboard/
   garmin/           adapter for Garmin's API
   ingestion/        what to fetch, and what to do with the answer
@@ -70,8 +123,6 @@ src/fitness_dashboard/
   export/           workout files for the watch
   dashboard/        pages, sections and charts
 ```
-
-[AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md) hold the design and review rules that the AI coding agents follow in this repository.
 
 ## Run it yourself
 
