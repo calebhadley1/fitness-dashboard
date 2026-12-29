@@ -73,3 +73,7 @@ def export(
 def show() -> None:
     """Open the dashboard."""
     raise typer.Exit(app.show_dashboard())
+
+
+if __name__ == "__main__":
+    cli()

@@ -106,6 +106,7 @@ The export, also a button on the This week page, writes a file for each session 
 
 Good to know:
 
+- **Sync now** on the dashboard does the same as `fitness-dashboard sync`.
 - The first sync gets every activity and a year of daily health data. Add `--since 2022-01-01` to go further back.
 - The dashboard is visible only to your own computer.
 - Garmin's keys expire after at most a year, and its rate limits are not published.
