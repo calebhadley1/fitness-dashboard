@@ -14,11 +14,17 @@ weeks = [
 # Optional: the sessions of a normal week. The app sizes them from the hours above.
 # - share: how much of the sport's hours goes to this session. The shares of a sport add up to 1.
 # - at_least: leave the session out of a week that has fewer minutes for it.
+# - workout: the steps as the watch should guide them, for `fitness-dashboard export`. Only for
+#   Swim, Bike and Run. A length is in min, s or m. Without one, a step ends with the lap button.
 # - longest_run: sized by longest_run_km instead. The other runs share what is left.
 sessions = [
   { day = "Mon", name = "Strength", part = "Strength", steps = "Main lifts, then core" },
   { day = "Tue", name = "Long run", part = "Run", longest_run = true, steps = "Easy, you can talk" },
-  { day = "Wed", name = "Bike intervals", part = "Bike", share = 0.4, at_least = 30, steps = "3 × 6 min hard, 3 min easy between" },
+  { day = "Wed", name = "Bike intervals", part = "Bike", share = 0.4, at_least = 30, steps = "10 min easy, 3 × 6 min hard, 3 min easy between, then easy", workout = [
+    { name = "Easy", length = "10 min" },
+    { name = "Hard", length = "6 min", times = 3, rest = "3 min" },
+    { name = "Easy" },
+  ] },
   { day = "Thu", name = "Swim", part = "Swim" },
   { day = "Sat", name = "Class", part = "Class" },
   { day = "Sun", name = "Long ride", part = "Bike", share = 0.6 },

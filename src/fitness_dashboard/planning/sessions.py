@@ -16,6 +16,18 @@ WEEKDAYS: list[Weekday] = list(get_args(Weekday.__value__))
 SHORTEST = 5  # Minutes. Less than this is not worth a session of its own.
 
 
+type Length = Annotated[str, Field(pattern=r"^[1-9]\d* (min|s|m)$")]  # Like "8 min" or "100 m".
+
+
+class WorkoutStep(BaseModel, frozen=True, extra="forbid"):
+    """A step of a workout that the watch can guide."""
+
+    name: str  # Shown on the watch, like "Hard".
+    length: Length | None = None  # Without one, the step lasts until the lap button is pressed.
+    times: Annotated[int, Field(ge=1)] = 1
+    rest: Length | None = None  # After each time, also the last.
+
+
 @dataclass(frozen=True)
 class PlannedSession:
     """One session on one day."""
@@ -26,6 +38,7 @@ class PlannedSession:
     minutes: int
     run_km: float | None  # Only for the week's longest run.
     steps: str
+    workout: tuple[WorkoutStep, ...] = ()  # Empty if the watch has nothing to guide.
 
 
 class Session(BaseModel, frozen=True, extra="forbid"):
@@ -38,11 +51,18 @@ class Session(BaseModel, frozen=True, extra="forbid"):
     at_least: Annotated[int, Field(ge=0)] = 0  # Minutes. Left out of a week that has less for it.
     longest_run: bool = False  # Sized by the week's longest run. The other runs share the rest.
     steps: str = ""
+    workout: tuple[WorkoutStep, ...] = ()  # The same as `steps`, but for the watch.
 
     @model_validator(mode="after")
     def _longest_run_is_a_run(self) -> Self:
         if self.longest_run and self.part != "Run":
             raise ValueError(f"{self.name} has longest_run, but its part is {self.part}")
+        return self
+
+    @model_validator(mode="after")
+    def _workout_is_for_a_sport(self) -> Self:
+        if self.workout and self.part not in ("Swim", "Bike", "Run"):
+            raise ValueError(f"{self.name} has a workout, but its part is {self.part}")
         return self
 
 
@@ -80,6 +100,7 @@ def size(
             minutes=minutes[s],
             run_km=(longest_run_km or None) if s.longest_run else None,
             steps=s.steps,
+            workout=s.workout,
         )
         for s in sessions
         if s in minutes

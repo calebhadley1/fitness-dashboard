@@ -3,13 +3,14 @@
 import logging
 import subprocess
 import sys
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from fitness_dashboard import config, garmin
 from fitness_dashboard.analysis import WeekReview
 from fitness_dashboard.analysis.facts import WeekFacts
-from fitness_dashboard.failures import NothingToReview
+from fitness_dashboard.export.workouts import WorkoutExport
+from fitness_dashboard.failures import NothingToExport, NothingToReview
 from fitness_dashboard.garmin import GarminSource
 from fitness_dashboard.ingestion.sync import ActivitySync, DailySync, SyncReport
 from fitness_dashboard.store.storage import Storage
@@ -51,6 +52,21 @@ def review_week(today: date, day: date | None = None) -> WeekFacts:
     with Storage(config.DB_PATH) as storage:
         activities, daily, synced = storage.activities(), storage.daily(), storage.last_sync()
     return WeekReview(activities, daily, plan, races, synced, week, today).facts()
+
+
+def export_workouts(today: date, day: date | None = None) -> list[Path]:
+    """Files for the week with this day, or for the current week. Before the plan, its first."""
+    plan = config.load_plan()
+    if not plan.weeks:
+        raise NothingToExport("There is no plan yet. The README says how to write one.")
+    week = plan.week_of(day) if day else plan.weeks[plan.position(today)]
+    if week is None:
+        raise NothingToExport(f"{day} is not in your plan. Choose a day that is, with --week.")
+    config.DATA.mkdir(mode=0o700, exist_ok=True)
+    paths = WorkoutExport(config.WORKOUTS, datetime.now(UTC)).write(plan.sessions(week))
+    if not paths:
+        raise NothingToExport(f"No session in the week of {week.start} has a workout.")
+    return paths
 
 
 def show_dashboard() -> int:

@@ -10,3 +10,7 @@ class SourceFailed(Exception):
 
 class NothingToReview(Exception):
     """The plan has no week to review for this day."""
+
+
+class NothingToExport(Exception):
+    """The plan has no workout to export for this week."""

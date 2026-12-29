@@ -15,7 +15,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 
 - Install: `uv sync`
 - Check: `uv run ruff check . && uv run ruff format --check . && uv run lint-imports && uv run pyright && uv run pytest`
-- Run: `uv run fitness-dashboard sync`, then `uv run fitness-dashboard show`, or `review` for the facts about a week
+- Run: `uv run fitness-dashboard sync`, then `uv run fitness-dashboard show`, `review` for the facts about a week, or `export` for workout files
 
 ## Rules
 
@@ -35,6 +35,7 @@ Judge designs against this. Anything built for more than this needs a reason.
   | `store/` | Save and load: the database, Garmin's records, the tables loaded from it | |
   | `planning/` | What is planned: season, sessions, races | |
   | `analysis/` | Every calculation on stored data, and how it compares with the plan | `store/`, `planning/` |
+  | `export/` | Write planned workouts as files for the watch | `planning/` |
   | `dashboard/` | Display the results | `analysis/`, `planning/`, `store/`, `config.py` |
 
   All of them may import `failures.py`, `sports.py` and `units.py`. `lint-imports` enforces this with the contracts in `pyproject.toml`. If it blocks you, move the code. Don't add an exemption. A new file or folder at the top level needs a place there.
@@ -46,7 +47,7 @@ Judge designs against this. Anything built for more than this needs a reason.
 - A type lives in the folder of the capability it describes. If only one module uses it, it stays in that module. Put logic about a model's own data in its methods.
 - A table that passes between modules has its columns described once: a table loaded from the database in `store/frames.py`, a calculated one in `analysis/frames.py`. Annotate it as `Frame[Activities]`, check it with `Activities.validate` where it is made, and write a column as `Activities.duration_s`, so Pyright finds a wrong name. No signature takes or returns a plain `pd.DataFrame`, and a test checks that.
 - Validate config and Garmin's answers with pydantic models. What cannot be read is counted, shown on the page and fetched again by the next sync.
-- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, SQL in `store/storage.py`, pandera in the two `frames.py`, Streamlit and Altair in `dashboard/`. The same goes for setup: settings are fields of `config.Settings`, commands use Typer in `cli.py`, and logging is set up in `logs.py`. If the rule blocks you, move the code. Don't add an exemption.
+- Each outside dependency has one owner, and ruff enforces it: Garmin and HTTP in `garmin/`, FIT files in `export/`, SQL in `store/storage.py`, pandera in the two `frames.py`, Streamlit and Altair in `dashboard/`. The same goes for setup: settings are fields of `config.Settings`, commands use Typer in `cli.py`, and logging is set up in `logs.py`. If the rule blocks you, move the code. Don't add an exemption.
 - `store/storage.py` saves and loads. It does not decide what to fetch or what to tell the user.
 - `cli.py` only handles arguments, messages and exit status. Wiring belongs in `app.py`.
 - In `analysis/`, each class gets its data through the constructor and has one job: `TrainingHistory` covers all training, `WeekProgress` one week against its plan, `SeasonProgress` every week of the plan, `RacePreparation` recent training against what a race asks, `RecoveryHistory` daily health, and `WeekReview` the facts for a weekly review. Facts carry no judgment and no activity names. Judging them is the job of the `weekly-review` skill, and only the owner approves a change to the plan. `dashboard/` only displays results.

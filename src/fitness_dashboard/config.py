@@ -12,6 +12,7 @@ from fitness_dashboard.planning.races import Races
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 DB_PATH = DATA / "fitness.db"
+WORKOUTS = DATA / "workouts"
 TOKEN_CACHE = DATA / "bearer-token.json"
 RACES_PATH = ROOT / "private" / "races.toml"
 PLAN_PATH = ROOT / "private" / "plan.toml"
